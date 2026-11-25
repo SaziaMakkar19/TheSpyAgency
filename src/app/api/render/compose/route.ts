@@ -5,6 +5,9 @@
  * Body: {
  *   mlsNo: string,                    // or "sample"
  *   templateId?: string,
+ *   photo?: string,                   // base-layer override: https(s) URL or
+ *                                     // data:image/* — a chosen carousel photo
+ *                                     // or a Context Folder upload (DESIGN §4)
  *   userId?: string,                  // resolve brand from their profile, OR
  *   participant?: {                   // explicit brand (testing / pre-onboarding)
  *     displayName: string, brokerage?: string, phone?: string, email?: string,
@@ -17,7 +20,7 @@
  * Reply: { path, publicUrl, width, height, templateId, demo, bytes }
  *
  * GET /api/render/compose?mls=R3184362&headline=...&raw=1 — test helper;
- * raw=1 streams the flattened WebP.
+ * raw=1 streams the flattened WebP. `photo` works here too.
  */
 import { type NextRequest } from "next/server";
 import {
@@ -38,6 +41,15 @@ import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { DEFAULT_TEMPLATE_ID } from "@/lib/render/templates";
 
 export const runtime = "nodejs";
+
+/** Base-layer override accepts only http(s) URLs or inline image data URIs. */
+function sanitizePhoto(raw: unknown): string | null {
+  const s = typeof raw === "string" ? raw.trim() : "";
+  if (!s) return null;
+  if (s.startsWith("https://") || s.startsWith("http://")) return s;
+  if (s.startsWith("data:image/")) return s;
+  return null;
+}
 
 async function resolveBrand(body: {
   userId?: string;
@@ -65,6 +77,7 @@ async function resolveBrand(body: {
 async function renderComposed(opts: {
   mlsNo: string;
   templateId?: string;
+  photo?: string | null;
   brand: ParticipantBrand;
   hook?: string | null;
   headline: string;
@@ -77,13 +90,16 @@ async function renderComposed(opts: {
       : await lookupListing(opts.mlsNo);
   const demo = opts.mlsNo.toLowerCase() === "sample" || isDemoMode();
 
-  if (!brief.photoUrl) throw new Error(`Listing ${brief.mlsNo} has no photo to render.`);
+  // Base layer: the listing's first photo unless the caller overrides it
+  // (carousel pick or Context Folder upload — DESIGN §4).
+  const photoUrl = opts.photo ?? brief.photoUrl;
+  if (!photoUrl) throw new Error(`Listing ${brief.mlsNo} has no photo to render.`);
   if (!brief.agentName && !brief.brokerage)
     throw new Error(`Listing ${brief.mlsNo} has no agent or brokerage — credits are mandatory.`);
 
   const locked = await renderLockedLayer(
     {
-      photoUrl: brief.photoUrl,
+      photoUrl,
       mlsNo: brief.mlsNo,
       agentName: brief.agentName || null,
       brokerage: brief.brokerage,
@@ -143,6 +159,7 @@ export async function POST(req: NextRequest) {
     const { brief, demo, rendered } = await renderComposed({
       mlsNo,
       templateId: body.templateId,
+      photo: sanitizePhoto(body.photo),
       brand,
       hook: body.hook,
       headline,
@@ -198,6 +215,7 @@ export async function GET(req: NextRequest) {
     const { rendered } = await renderComposed({
       mlsNo,
       templateId,
+      photo: sanitizePhoto(sp.get("photo")),
       brand,
       hook,
       headline,

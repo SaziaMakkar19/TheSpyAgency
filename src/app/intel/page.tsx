@@ -7,7 +7,7 @@ import { getPosts } from "@/lib/data/posts";
 export const metadata: Metadata = {
   title: "Intel — Post Gallery | The Spy Agency",
   description:
-    "Browse high-performing AI real estate posts. Copy the prompt, see the model and context, remix it in the Studio.",
+    "Browse high-performing AI real estate posts. Copy the prompt, see the model and context, REmix it in the Studio.",
 };
 
 export const dynamic = "force-dynamic";
@@ -31,7 +31,7 @@ export default async function IntelPage() {
           <p className="max-w-2xl text-sm text-lum-text-muted">
             Every dossier breaks down the prompt recipe, AI model, and listing
             assets behind the final render. Registered agents can copy the
-            prompt to master the craft — or open it in the Studio to remix
+            prompt to master the craft — or open it in the Studio to REmix
             your own.
           </p>
         </div>

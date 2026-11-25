@@ -249,7 +249,7 @@ export function PostActionsMenu({ post }: { post: Post }) {
                   <svg className="h-4 w-4 shrink-0 fill-none stroke-current" viewBox="0 0 24 24" strokeWidth="2" aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
                   </svg>
-                  Remix
+                  REmix
                 </button>
                 <button
                   type="button"

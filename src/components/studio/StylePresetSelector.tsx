@@ -49,7 +49,7 @@ export function StylePresetSelector({
 
       <div>
         <span className="block mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-lum-on-surface-variant">
-          Aspect <span className="text-lum-text-muted normal-case tracking-normal">· Cost: 2 credits</span>
+          Aspect
         </span>
         <div className="flex flex-wrap gap-2">
           {ASPECT_OPTIONS.map((opt) => (

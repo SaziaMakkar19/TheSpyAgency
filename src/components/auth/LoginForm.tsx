@@ -102,7 +102,7 @@ export function LoginForm({ next }: { next?: string }) {
       </button>
 
       <p className="text-[11px] text-lum-text-muted text-center">
-        Registration is free. Pro plans unlock the Remix Studio limits — billed monthly with
+        Registration is free. Pro plans unlock the REmix Studio limits — billed monthly with
         credit top-ups.
       </p>
     </form>

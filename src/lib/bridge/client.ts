@@ -53,6 +53,8 @@ export interface ListingBrief {
   daysOnMarket: number;
   status: string;
   photoUrl: string | null;
+  /** All listing photos, Bridge `Order` (the carousel source — DESIGN §4.2). */
+  photos: string[];
   priceHistory: PriceHistoryEvent[];
   comps: CompSale[];
   /**
@@ -89,6 +91,9 @@ const SAMPLE: ListingBrief = {
   status: 'Active',
   photoUrl:
     'https://images.unsplash.com/photo-1568605114967-8130f3a36994?w=1200&q=80',
+  photos: [
+    'https://images.unsplash.com/photo-1568605114967-8130f3a36994?w=1200&q=80',
+  ],
   priceHistory: [
     { date: '2026-09-28', event: 'Listed', price: 3498000 },
     { date: '2026-09-28', event: 'Previous sale', price: 2610000 },
@@ -177,6 +182,7 @@ export function normalizeBridgeListing(raw: any, member: any = {}, officeName: s
     daysOnMarket,
     status: raw.MlsStatus ?? raw.StandardStatus ?? 'Active',
     photoUrl: photos[0]?.MediaURL ?? null,
+    photos: photos.map((m: { MediaURL?: string }) => m.MediaURL).filter(Boolean) as string[],
     priceHistory,
     comps: [],
     marketHeat: null,

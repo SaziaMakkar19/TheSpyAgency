@@ -6,9 +6,9 @@ import { StudioModeSwitch } from "@/components/studio/StudioModeSwitch";
 import { getPost } from "@/lib/data/posts";
 
 export const metadata: Metadata = {
-  title: "Special Ops — Campaign Remix Studio | The Spy Agency",
+  title: "Special Ops – REmix Studio | The Spy Agency",
   description:
-    "Multi-layer AI Remix Studio: personalize the agent layer while MLS geometry and attribution stay locked for compliance.",
+    "From social media posts to custom campaigns, build everything you need with our real estate focused tools.",
 };
 
 export const dynamic = "force-dynamic";
@@ -31,13 +31,14 @@ export default async function StudioPage({
             The Spy Agency / Special Ops
           </p>
           <h1 className="font-jakarta text-3xl sm:text-4xl font-extrabold tracking-tight text-lum-text-primary">
-            Campaign Remix Studio
+            REmix Studio
           </h1>
+          <p className="font-jakarta text-lg font-semibold text-lum-primary-bright">
+            Two-Click Marketing
+          </p>
           <p className="max-w-2xl text-sm text-lum-text-muted">
-            Build a co-op post over the locked compliance layer — real listing
-            data, your copy, your branding — or explore whole-image AI renders
-            in the Remix Lab. Credits and MLS® attribution stay locked either
-            way.
+            From social media posts to custom campaigns, build everything you
+            need with our real estate focused tools.
           </p>
         </div>
 

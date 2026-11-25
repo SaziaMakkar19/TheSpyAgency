@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { DEFAULT_SLOT_TEMPLATE } from "@/lib/render/text-slots";
+import { ContextFolder, type ContextFile } from "./ContextFolder";
 
 /**
- * ComposerStudio — the two-layer Co-Op composer.
+ * ComposerStudio — the two-layer Co-Op composer (DESIGN §4).
  *
  * Workflow mirrors the campaign model:
  *   1. Pick a listing (MLS #) → verified specs + 3 AI copy variations
@@ -13,6 +15,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
  *      the safe band — credits/header can never be covered)
  *   5. Export → server flattens over the locked compliance layer and returns
  *      the published image URL
+ *
+ * §4 additions:
+ *   1. Context Folder between the listing picker and the Locked Layer box —
+ *      an uploaded image can REPLACE the listing photo as the base layer.
+ *   2. Photo carousel — hover prev/next arrows step every Bridge photo; the
+ *      selected photo becomes the base layer. (lookupListing previously
+ *      returned only the first photo; the brief now carries the full array.)
+ *   3. "AI Copy Variations" is now "Locked Layer" with TEMPLATES | PROMPT
+ *      tabs — PROMPT regenerates the 3-angle variations from a free prompt.
+ *   4. Export copy updated; post-live agent notification is a code comment
+ *      only (Resend lead-mail pattern from Session 4.6 is the template).
  *
  * All rendering happens server-side; this component is a pure client of
  * /api/render/copy and /api/render/compose.
@@ -27,6 +40,8 @@ interface ListingSpecs {
   baths: number;
   interiorSqft: number | null;
   propertyType: string;
+  status: string;
+  photos: string[];
 }
 
 interface CopyVariation {
@@ -60,6 +75,30 @@ const ANGLE_LABELS: Record<string, string> = {
   feature: "Feature",
 };
 
+/** Downscale an uploaded image for the compose photo override — keeps the
+ *  data URL (and the GET preview string) a sane length. */
+async function imageFileToDataUrl(file: File, maxDim = 1600): Promise<string> {
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Could not read the image."));
+      el.src = objectUrl;
+    });
+    const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(img.width * scale));
+    canvas.height = Math.max(1, Math.round(img.height * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas unavailable");
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", 0.85);
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 export function ComposerStudio() {
   // ── Listing + copy state ──
   const [mlsInput, setMlsInput] = useState("");
@@ -68,6 +107,17 @@ export function ComposerStudio() {
   const [selectedAngle, setSelectedAngle] = useState<string | null>(null);
   const [aiGenerated, setAiGenerated] = useState(false);
   const [loadingListing, setLoadingListing] = useState(false);
+
+  // ── Base layer: listing photo carousel or a Context Folder upload (§4.1/4.2) ──
+  const [photoIndex, setPhotoIndex] = useState(0);
+  const [contextFiles, setContextFiles] = useState<ContextFile[]>([]);
+  const [uploadedBase, setUploadedBase] = useState<{ name: string; dataUrl: string } | null>(null);
+  const [preparingBase, setPreparingBase] = useState(false);
+
+  // ── Locked Layer tabs (§4.3) ──
+  const [lockedTab, setLockedTab] = useState<"templates" | "prompt">("templates");
+  const [copyPrompt, setCopyPrompt] = useState("");
+  const [generatingCopy, setGeneratingCopy] = useState(false);
 
   // ── Editable participant layer ──
   const [hook, setHook] = useState("");
@@ -98,6 +148,10 @@ export function ComposerStudio() {
 
   const tpl = TEMPLATES.find((t) => t.id === template) ?? TEMPLATES[0];
 
+  // §4.2 — the chosen carousel photo, or §4.1 — the uploaded base layer.
+  const listingPhoto = specs?.photos[photoIndex] ?? null;
+  const basePhoto = uploadedBase?.dataUrl ?? listingPhoto;
+
   const buildPreviewUrl = useCallback(() => {
     if (!specs) return null;
     const p = new URLSearchParams({
@@ -110,13 +164,14 @@ export function ComposerStudio() {
       raw: "1",
       cb: String(++regenCounter.current),
     });
+    if (basePhoto) p.set("photo", basePhoto);
     if (brandName) p.set("name", brandName);
     if (brandBrokerage) p.set("brokerage", brandBrokerage);
     if (brandPhone) p.set("phone", brandPhone);
     if (brandEmail) p.set("email", brandEmail);
     if (brandAccent) p.set("accent", brandAccent);
     return `/api/render/compose?${p.toString()}`;
-  }, [specs, template, hook, headline, cta, y, brandName, brandBrokerage, brandPhone, brandEmail, brandAccent]);
+  }, [specs, template, hook, headline, cta, y, basePhoto, brandName, brandBrokerage, brandPhone, brandEmail, brandAccent]);
 
   const regenerate = useCallback(() => {
     const url = buildPreviewUrl();
@@ -145,6 +200,7 @@ export function ComposerStudio() {
       setSpecs(data.specs);
       setVariations(data.variations);
       setAiGenerated(data.ai);
+      setPhotoIndex(0); // §4.2 — new listing starts at its first photo
       const first = data.variations[0];
       if (first) {
         setSelectedAngle(first.angle);
@@ -165,6 +221,44 @@ export function ComposerStudio() {
     setHook(v.hook);
     setHeadline(v.headline);
     setCta(v.cta);
+  };
+
+  // ── §4.3 PROMPT tab — regenerate variations from a free prompt ──
+  const generateFromPrompt = async () => {
+    if (!specs || !copyPrompt.trim()) return;
+    setGeneratingCopy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/render/copy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mlsNo: specs.mlsNo, prompt: copyPrompt.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `Generation failed (${res.status})`);
+      setVariations(data.variations);
+      setAiGenerated(data.ai);
+      const first = data.variations[0];
+      if (first) chooseVariation(first);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Generation failed");
+    } finally {
+      setGeneratingCopy(false);
+    }
+  };
+
+  // ── §4.1 — an uploaded image replaces the listing photo as the base layer ──
+  const useUploadedAsBase = async (file: ContextFile) => {
+    if (file.kind !== "image") return;
+    setPreparingBase(true);
+    setError(null);
+    try {
+      setUploadedBase({ name: file.name, dataUrl: await imageFileToDataUrl(file.file) });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not prepare the upload.");
+    } finally {
+      setPreparingBase(false);
+    }
   };
 
   // ── Drag-to-position ──
@@ -225,6 +319,7 @@ export function ComposerStudio() {
         body: JSON.stringify({
           mlsNo: specs.mlsNo,
           templateId: template,
+          photo: basePhoto,
           hook,
           headline,
           cta,
@@ -254,6 +349,8 @@ export function ComposerStudio() {
   const labelCls =
     "block text-[11px] font-semibold uppercase tracking-[0.12em] text-lum-text-muted mb-1.5";
 
+  const uploadedImages = contextFiles.filter((f) => f.kind === "image" && f.status === "ready");
+
   return (
     <div className="grid lg:grid-cols-5 gap-6">
       {/* ── Preview canvas ── */}
@@ -270,7 +367,7 @@ export function ComposerStudio() {
 
           <div
             ref={previewBoxRef}
-            className="relative w-full overflow-hidden rounded-lg border border-lum-border-glass bg-lum-void"
+            className="group relative w-full overflow-hidden rounded-lg border border-lum-border-glass bg-lum-void"
             style={{ aspectRatio: tpl.ratio }}
           >
             {previewSrc ? (
@@ -318,12 +415,65 @@ export function ComposerStudio() {
               </div>
             )}
 
+            {/* §4.2 — photo carousel: hover prev/next arrows step every Bridge
+                photo; the selected photo becomes the base layer. Hidden while
+                an uploaded image is the base. */}
+            {specs && !uploadedBase && (specs.photos.length > 1 || photoIndex > 0) && (
+              <>
+                <button
+                  onClick={() => setPhotoIndex((i) => Math.max(0, i - 1))}
+                  disabled={photoIndex === 0}
+                  aria-label="Previous photo"
+                  className="absolute left-2 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full border border-white/20 bg-black/50 text-white/90 backdrop-blur-md transition-opacity disabled:opacity-0 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 hover:bg-black/70"
+                >
+                  ‹
+                </button>
+                <button
+                  onClick={() =>
+                    setPhotoIndex((i) => Math.min(specs.photos.length - 1, i + 1))
+                  }
+                  disabled={photoIndex >= specs.photos.length - 1}
+                  aria-label="Next photo"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full border border-white/20 bg-black/50 text-white/90 backdrop-blur-md transition-opacity disabled:opacity-0 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 hover:bg-black/70"
+                >
+                  ›
+                </button>
+                <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/50 backdrop-blur text-[10px] font-medium text-white/70">
+                  {photoIndex + 1} / {specs.photos.length}
+                </span>
+              </>
+            )}
+
             {previewLoading && previewSrc && (
               <div className="absolute inset-0 flex items-center justify-center bg-lum-void/40">
                 <span className="text-xs text-white/80 animate-pulse">Rendering…</span>
               </div>
             )}
           </div>
+
+          {/* Base-layer indicator (§4.1/4.2) */}
+          {specs && (
+            <p className="mt-2 text-[11px] text-lum-text-muted">
+              Base layer:{" "}
+              {uploadedBase ? (
+                <>
+                  uploaded image <span className="text-lum-text-primary">{uploadedBase.name}</span>
+                  <button
+                    onClick={() => setUploadedBase(null)}
+                    className="ml-2 text-lum-primary-bright hover:underline"
+                  >
+                    back to listing photos
+                  </button>
+                </>
+              ) : specs.photos.length > 0 ? (
+                <>
+                  listing photo {photoIndex + 1} of {specs.photos.length}
+                </>
+              ) : (
+                "listing photo"
+              )}
+            </p>
+          )}
 
           {/* Position slider (fine control) */}
           {specs && (
@@ -371,29 +521,10 @@ export function ComposerStudio() {
             <input className={inputCls} value={cta} onChange={(e) => setCta(e.target.value)}
               placeholder="e.g. Book a private tour" maxLength={40} />
           </div>
-
-          <div>
-            <span className={labelCls}>Format</span>
-            <div className="flex flex-wrap gap-2">
-              {TEMPLATES.map((t) => (
-                <button
-                  key={t.id}
-                  onClick={() => setTemplate(t.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
-                    template === t.id
-                      ? "bg-lum-primary text-lum-void border-lum-primary"
-                      : "bg-lum-surface/60 text-lum-text-muted border-lum-border-glass hover:text-lum-text-primary"
-                  }`}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
-          </div>
         </div>
       </div>
 
-      {/* ── Right rail: picker, variations, brand, export ── */}
+      {/* ── Right rail: picker, context folder, locked layer, brand, export ── */}
       <div className="lg:col-span-2 space-y-5">
         {/* Listing picker */}
         <div className="glass-card p-5 space-y-3">
@@ -433,42 +564,142 @@ export function ComposerStudio() {
           {error && <p className="text-xs text-lum-error">{error}</p>}
         </div>
 
-        {/* AI variations */}
-        {variations.length > 0 && (
-          <div className="glass-card p-5 space-y-3">
-            <h3 className="font-jakarta text-sm font-bold text-lum-text-primary flex items-center gap-2">
-              AI Copy Variations
-              <span className="px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-lum-tertiary/15 text-lum-tertiary-bright">
-                {aiGenerated ? "AI" : "Template"}
-              </span>
+        {/* §4.1 — Context Folder between the picker and the Locked Layer */}
+        <div className="space-y-2">
+          <ContextFolder slotTemplate={DEFAULT_SLOT_TEMPLATE} onFilesChange={setContextFiles} />
+          {uploadedImages.length > 0 && (
+            <div className="glass-card p-3 space-y-2">
+              {uploadedImages.map((f) => {
+                const active = uploadedBase?.name === f.name;
+                return (
+                  <div key={f.id} className="flex items-center gap-2">
+                    <span className="min-w-0 flex-1 truncate text-xs text-lum-text-muted">
+                      {f.name}
+                    </span>
+                    <button
+                      onClick={() => (active ? setUploadedBase(null) : useUploadedAsBase(f))}
+                      disabled={preparingBase}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors ${
+                        active
+                          ? "bg-lum-primary text-lum-void border-lum-primary"
+                          : "border-lum-border-glass text-lum-text-muted hover:text-lum-text-primary hover:border-lum-primary/50"
+                      } disabled:opacity-50`}
+                    >
+                      {preparingBase ? "Preparing…" : active ? "Base layer ✓" : "Use as base layer"}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* §4.3 — "Locked Layer": TEMPLATES | PROMPT */}
+        <div className="glass-card p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="font-jakarta text-sm font-bold text-lum-text-primary">
+              Locked Layer
             </h3>
-            {variations.map((v) => (
-              <button
-                key={v.angle}
-                onClick={() => chooseVariation(v)}
-                className={`w-full text-left rounded-lg border p-3 transition-colors ${
-                  selectedAngle === v.angle
-                    ? "border-lum-primary bg-lum-primary/10"
-                    : "border-lum-border-glass bg-lum-surface/40 hover:border-lum-primary/50"
-                }`}
-              >
-                <span className="block text-[10px] font-bold uppercase tracking-wider text-lum-primary-bright mb-1">
-                  {ANGLE_LABELS[v.angle] ?? v.angle} angle
-                </span>
-                <span className="block text-[11px] uppercase tracking-wider text-lum-text-muted">
-                  {v.hook}
-                </span>
-                <span className="block text-sm font-semibold text-lum-text-primary">
-                  {v.headline}
-                </span>
-                <span className="block text-xs text-lum-text-muted mt-1">→ {v.cta}</span>
-              </button>
-            ))}
-            <p className="text-[11px] text-lum-text-muted">
-              Pick an angle, then make it yours — every field stays editable.
-            </p>
+            <div className="inline-flex rounded-lg border border-lum-border-glass bg-lum-surface/40 p-0.5 gap-0.5">
+              {(
+                [
+                  { id: "templates", label: "Templates" },
+                  { id: "prompt", label: "Prompt" },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  onClick={() => setLockedTab(t.id)}
+                  className={`px-3 py-1 rounded-md text-[11px] font-semibold transition-colors ${
+                    lockedTab === t.id
+                      ? "bg-lum-primary text-lum-void"
+                      : "text-lum-text-muted hover:text-lum-text-primary"
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
           </div>
-        )}
+
+          {lockedTab === "templates" ? (
+            <div className="space-y-2">
+              {/* The four default locked-layer templates. Listing-agent-approved
+                  template sets arrive with the approval workflow — future session
+                  (DESIGN §4.3). */}
+              <div className="flex flex-wrap gap-2">
+                {TEMPLATES.map((t) => (
+                  <button
+                    key={t.id}
+                    onClick={() => setTemplate(t.id)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                      template === t.id
+                        ? "bg-lum-primary text-lum-void border-lum-primary"
+                        : "bg-lum-surface/60 text-lum-text-muted border-lum-border-glass hover:text-lum-text-primary"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-lum-text-muted">
+                The locked compliance layer (header, credits, MLS® badge) renders
+                in whichever format fits the placement.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div>
+                <label className={labelCls}>Direction for the generator</label>
+                <textarea
+                  className={`${inputCls} resize-none`}
+                  rows={3}
+                  value={copyPrompt}
+                  onChange={(e) => setCopyPrompt(e.target.value)}
+                  placeholder="e.g. Play up the morning light and the lock-off suite…"
+                  maxLength={500}
+                />
+              </div>
+              <button
+                onClick={generateFromPrompt}
+                disabled={!specs || !copyPrompt.trim() || generatingCopy}
+                className="w-full px-4 py-2.5 rounded-lg lum-gradient-btn text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {generatingCopy ? "Generating…" : "Generate AI Prompt"}
+              </button>
+
+              {/* The 3-angle generator output — picking one fills the fields. */}
+              {variations.map((v) => (
+                <button
+                  key={v.angle}
+                  onClick={() => chooseVariation(v)}
+                  className={`w-full text-left rounded-lg border p-3 transition-colors ${
+                    selectedAngle === v.angle
+                      ? "border-lum-primary bg-lum-primary/10"
+                      : "border-lum-border-glass bg-lum-surface/40 hover:border-lum-primary/50"
+                  }`}
+                >
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-lum-primary-bright mb-1">
+                    {ANGLE_LABELS[v.angle] ?? v.angle} angle
+                    {aiGenerated ? "" : " · template"}
+                  </span>
+                  <span className="block text-[11px] uppercase tracking-wider text-lum-text-muted">
+                    {v.hook}
+                  </span>
+                  <span className="block text-sm font-semibold text-lum-text-primary">
+                    {v.headline}
+                  </span>
+                  <span className="block text-xs text-lum-text-muted mt-1">→ {v.cta}</span>
+                </button>
+              ))}
+              {variations.length > 0 && (
+                <p className="text-[11px] text-lum-text-muted">
+                  Pick an angle, then make it yours — every field stays editable.
+                </p>
+              )}
+            </div>
+          )}
+        </div>
 
         {/* Agent branding */}
         <div className="glass-card p-5 space-y-3">
@@ -501,6 +732,14 @@ export function ComposerStudio() {
 
         {/* Export */}
         <div className="glass-card p-5 space-y-3">
+          {/* TODO(owner) [OPEN]: the owner's notes end mid-sentence at the
+              export section — "There should be a second …". Possibly a second
+              export option or preview. Left un-built per DESIGN §4.6; revisit
+              when confirmed. */}
+          {/* Post-live agent notification (export description promises it):
+              not built yet — when the post goes live, email the agent via the
+              Resend lead-mail pattern from Session 4.6 (fire-and-forget after
+              the status flip, replyTo set, skip silently when disarmed). */}
           <button
             onClick={exportPost}
             disabled={!specs || !headline.trim() || exporting}
@@ -531,12 +770,13 @@ export function ComposerStudio() {
             </div>
           )}
           <p className="text-[11px] text-lum-text-muted text-center">
-            Export flattens over the locked layer server-side and stores to the
-            listing&apos;s folder — ready for campaign scheduling.
+            Export flattens the layers, renders server-side and stores the Post
+            in the dashboard folder — ready for campaign scheduling. Agents
+            will be notified when the Post has gone live.
           </p>
         </div>
 
-        {/* Landing link */}
+        {/* Landing link — §4.5: unchanged */}
         <div className="glass-card p-5 space-y-3">
           <h3 className="font-jakarta text-sm font-bold text-lum-text-primary">
             Co-Branded Landing Page

@@ -12,9 +12,10 @@ interface ModelProviderSelectorProps {
 }
 
 /**
- * ModelProviderSelector — the AI model dropdown in the Remix Parametric
- * Tuner. Choosing a provider only stores the preference on the remix row;
+ * ModelProviderSelector — the AI model dropdown in the campaign join flow.
+ * Choosing a provider only stores the preference on the remix row;
  * the server-side generation handler resolves the actual API call and key.
+ * (Studio-side quality tiers live in ModelTierSelector — DESIGN §3.5.)
  */
 export function ModelProviderSelector({
   providers = GENERATION_PROVIDERS,

@@ -52,7 +52,7 @@ export function JoinCampaignCard({ campaignId, defaultHeadline, channels }: Join
           {" · "}Slot: {new Date(joined.scheduledAt).toLocaleString()}
         </p>
         <p className="text-[11px] text-lum-text-muted">
-          Your remix is queued — the generation handler renders it, then it publishes to your connected
+          Your REmix is queued — the generation handler renders it, then it publishes to your connected
           channel at your slot.
         </p>
       </div>

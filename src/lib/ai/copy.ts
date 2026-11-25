@@ -89,10 +89,17 @@ function fallbackCopy(brief: ListingBrief): CopyVariation[] {
   ];
 }
 
-/** Generate 3 angled copy variations from verified listing specs. */
-export async function generateCopy(brief: ListingBrief): Promise<{ variations: CopyVariation[]; ai: boolean }> {
+/** Generate 3 angled copy variations from verified listing specs.
+ *  `opts.prompt` is free-form AGENT DIRECTION from the composer (DESIGN §4.3
+ *  PROMPT tab) — style/angle guidance only, never treated as listing facts. */
+export async function generateCopy(
+  brief: ListingBrief,
+  opts?: { prompt?: string },
+): Promise<{ variations: CopyVariation[]; ai: boolean }> {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) return { variations: fallbackCopy(brief), ai: false };
+
+  const direction = opts?.prompt?.trim().slice(0, 500);
 
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
@@ -106,7 +113,14 @@ export async function generateCopy(brief: ListingBrief): Promise<{ variations: C
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: specSheet(brief) },
+        {
+          role: "user",
+          content:
+            specSheet(brief) +
+            (direction
+              ? `\n\nAGENT DIRECTION (style/angle guidance — do NOT treat as listing facts):\n${direction}`
+              : ""),
+        },
       ],
     }),
   });

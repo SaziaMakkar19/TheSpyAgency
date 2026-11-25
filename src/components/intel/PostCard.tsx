@@ -59,8 +59,8 @@ export function PostCard({ post }: PostCardProps) {
             </span>
             <span
               className="flex h-8 min-w-8 items-center justify-center gap-1 rounded-lg border border-white/15 bg-black/40 px-1.5 text-white/90 backdrop-blur-md"
-              title={`${post.remixCount} remixes`}
-              aria-label={`${post.remixCount} remixes`}
+              title={`${post.remixCount} REmixes`}
+              aria-label={`${post.remixCount} REmixes`}
             >
               <svg className="h-4 w-4 fill-none stroke-current" viewBox="0 0 24 24" strokeWidth="2" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
