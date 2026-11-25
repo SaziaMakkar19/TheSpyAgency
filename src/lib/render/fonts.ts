@@ -18,15 +18,17 @@ export interface RenderFont {
   name: string;
   data: Buffer;
   weight: 400 | 600 | 700 | 800;
-  style: "normal";
+  style: "normal" | "italic";
 }
 
-const FONT_FILES: Array<[name: string, file: string, weight: RenderFont["weight"]]> = [
+const FONT_FILES: Array<[name: string, file: string, weight: RenderFont["weight"], style?: RenderFont["style"]]> = [
   ["Plus Jakarta Sans", "plus-jakarta-sans-latin-800-normal.woff", 800],
   ["Plus Jakarta Sans", "plus-jakarta-sans-latin-700-normal.woff", 700],
   ["Plus Jakarta Sans", "plus-jakarta-sans-latin-400-normal.woff", 400],
   ["Inter", "inter-latin-600-normal.woff", 600],
   ["Inter", "inter-latin-400-normal.woff", 400],
+  // Italic cut — the Poster template's feature bullets (DESIGN addendum §7.1).
+  ["Inter", "inter-latin-400-italic.woff", 400, "italic"],
 ];
 
 let cache: Promise<RenderFont[]> | null = null;
@@ -36,10 +38,10 @@ export function loadRenderFonts(): Promise<RenderFont[]> {
   if (!cache) {
     const dir = path.join(process.cwd(), "public", "fonts", "render");
     cache = Promise.all(
-      FONT_FILES.map(async ([name, file, weight]) => ({
+      FONT_FILES.map(async ([name, file, weight, style]) => ({
         name,
         weight,
-        style: "normal" as const,
+        style: style ?? ("normal" as const),
         data: await readFile(path.join(dir, file)),
       })),
     );

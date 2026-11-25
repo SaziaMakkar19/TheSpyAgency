@@ -5,7 +5,8 @@ import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
 import { PromptPanel } from "@/components/intel/PromptPanel";
 import { RenderPlaceholder } from "@/components/intel/RenderPlaceholder";
-import { getPost } from "@/lib/data/posts";
+import { ModerationActions } from "@/components/intel/ModerationActions";
+import { getGalleryPost, getAdminStatus } from "@/lib/data/posts-server";
 import { getCurrentUser } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +17,7 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  const post = await getPost(id);
+  const post = await getGalleryPost(id);
   return { title: post ? `${post.title} | Intel` : "Dossier | The Spy Agency" };
 }
 
@@ -29,6 +30,9 @@ export async function generateMetadata({
  * with a return URL, so the prompt recipe is never leaked to the public.
  * When Supabase is not configured the site runs on seed data with no auth
  * possible — the gate is a no-op there (same degradation as getPosts).
+ *
+ * Moderation (addendum §6): admins get the "Remove from Gallery" action
+ * here; hidden posts show a "Hidden" badge to admins and the owner.
  */
 export default async function DossierPage({
   params,
@@ -36,7 +40,7 @@ export default async function DossierPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const post = await getPost(id);
+  const post = await getGalleryPost(id);
   if (!post) notFound();
 
   const user = await getCurrentUser();
@@ -48,6 +52,9 @@ export default async function DossierPage({
       )}`
     );
   }
+
+  const isAdmin = user ? await getAdminStatus(user.id) : false;
+  const isHidden = post.isPublished === false;
 
   return (
     <div className="min-h-screen bg-lum-void text-lum-on-surface font-body">
@@ -86,6 +93,11 @@ export default async function DossierPage({
                   {post.listingNo && (
                     <span className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-lum-high text-lum-on-surface-variant">
                       MLS #{post.listingNo}
+                    </span>
+                  )}
+                  {isHidden && (
+                    <span className="px-2.5 py-1 rounded-lg text-[11px] font-semibold uppercase tracking-wider bg-amber-400/15 text-amber-300 border border-amber-400/40">
+                      Hidden
                     </span>
                   )}
                 </div>
@@ -152,6 +164,26 @@ export default async function DossierPage({
               </svg>
               REmix This Post
             </Link>
+
+            {/* §6 — admin moderation: Remove from Gallery. Rendered only for
+                profiles.is_admin; the update runs under the admin's own
+                session via the posts_admin_moderate policy. */}
+            {isAdmin && (
+              <div className="glass-card p-5 space-y-2">
+                <h3 className="font-jakarta text-sm font-bold text-lum-text-primary">
+                  Moderation
+                </h3>
+                <p className="text-[11px] text-lum-text-muted">
+                  Hiding a post removes it from the public gallery; it stays in
+                  the owner&apos;s Post Folder marked &quot;Hidden by
+                  moderation&quot;.
+                </p>
+                <ModerationActions
+                  postId={post.id}
+                  isPublished={post.isPublished ?? true}
+                />
+              </div>
+            )}
           </div>
         </div>
       </main>

@@ -8,6 +8,9 @@ interface PromptInputProps {
   rows?: number;
   mono?: boolean;
   disabled?: boolean;
+  /** Optional control rendered beside the label (e.g. the AI Lab's
+   *  "✨ Suggest prompt" helper — addendum §3). */
+  action?: React.ReactNode;
 }
 
 /** PromptInput — labelled prompt text area in the Stitch studio style. */
@@ -19,11 +22,15 @@ export function PromptInput({
   rows = 5,
   mono = true,
   disabled = false,
+  action,
 }: PromptInputProps) {
   return (
     <label className="block space-y-2">
-      <span className="block text-xs font-semibold uppercase tracking-[0.08em] text-lum-on-surface-variant">
-        {label}
+      <span className="flex items-center justify-between gap-2">
+        <span className="block text-xs font-semibold uppercase tracking-[0.08em] text-lum-on-surface-variant">
+          {label}
+        </span>
+        {action}
       </span>
       <textarea
         value={value}

@@ -48,6 +48,9 @@ interface ContextFolderProps {
   slotTemplate: TextSlotTemplate;
   onFilesChange?: (files: ContextFile[]) => void;
   onDesignMd?: (result: DesignMdResult) => void;
+  /** Raw markdown of the latest DESIGN.md upload (null when removed) — the
+   *  AI Lab forwards it to /api/render/ai-generate as designMdText (§3). */
+  onDesignMdText?: (text: string | null) => void;
 }
 
 const MAX_BYTES = 25 * 1024 * 1024; // 25 MB cap per file (DESIGN §6)
@@ -73,6 +76,31 @@ const KIND_LABELS: Record<ContextFileKind, string> = {
   markdown: "DESIGN.md",
 };
 
+/** Downscale an uploaded image for canvas-base / compose use — keeps the
+ *  data URL (and any preview string) a sane length. Shared by both studio
+ *  tabs (addendum §2: upload = canvas base + context entry, one action). */
+export async function imageFileToDataUrl(file: File, maxDim = 1600): Promise<string> {
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Could not read the image."));
+      el.src = objectUrl;
+    });
+    const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(img.width * scale));
+    canvas.height = Math.max(1, Math.round(img.height * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas unavailable");
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", 0.85);
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 /** Reference block appended to the queued prompt so uploads inform
  *  generation (DESIGN §6). */
 export function buildPromptContextBlock(files: ContextFile[]): string {
@@ -82,11 +110,24 @@ export function buildPromptContextBlock(files: ContextFile[]): string {
   return `\n\n[Context uploads — reference]\n${lines.join("\n")}`;
 }
 
-export function ContextFolder({ slotTemplate, onFilesChange, onDesignMd }: ContextFolderProps) {
+/** Owner-scoped storage object path for an upload (module-level: keeps
+ *  Date.now() out of the component body for the purity lint). */
+function storagePathFor(userId: string, fileName: string): string {
+  return `${userId}/${Date.now()}-${fileName.replace(/[^\w.-]+/g, "_")}`;
+}
+
+/** Session-unique file row id (module-level — see storagePathFor). */
+function newFileId(): string {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export function ContextFolder({ slotTemplate, onFilesChange, onDesignMd, onDesignMdText }: ContextFolderProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<ContextFile[]>([]);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Id of the markdown file whose raw text was last handed to the parent.
+  const designMdIdRef = useRef<string | null>(null);
 
   const publish = (next: ContextFile[]) => {
     setFiles(next);
@@ -101,6 +142,10 @@ export function ContextFolder({ slotTemplate, onFilesChange, onDesignMd }: Conte
       void getSupabaseBrowser()
         ?.storage.from("context-uploads")
         .remove([target.storagePath]);
+    }
+    if (designMdIdRef.current === id) {
+      designMdIdRef.current = null;
+      onDesignMdText?.(null);
     }
     publish(files.filter((f) => f.id !== id));
   };
@@ -124,7 +169,7 @@ export function ContextFolder({ slotTemplate, onFilesChange, onDesignMd }: Conte
       }
 
       const entry: ContextFile = {
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        id: newFileId(),
         name: file.name,
         size: file.size,
         kind,
@@ -139,6 +184,8 @@ export function ContextFolder({ slotTemplate, onFilesChange, onDesignMd }: Conte
       if (kind === "markdown") {
         const text = await file.text().catch(() => "");
         const parsed = text ? parseDesignMd(text, slotTemplate) : null;
+        designMdIdRef.current = entry.id;
+        onDesignMdText?.(text || null);
         if (parsed) {
           onDesignMd?.(parsed);
           finish(entry, { warning: undefined });
@@ -157,7 +204,7 @@ export function ContextFolder({ slotTemplate, onFilesChange, onDesignMd }: Conte
         finish(entry, { warning: "Sign in to persist uploads — file kept for this session only." });
         continue;
       }
-      const path = `${user.id}/${Date.now()}-${file.name.replace(/[^\w.-]+/g, "_")}`;
+      const path = storagePathFor(user.id, file.name);
       const { error: uploadError } = await supabase.storage
         .from("context-uploads")
         .upload(path, file);
@@ -190,7 +237,9 @@ export function ContextFolder({ slotTemplate, onFilesChange, onDesignMd }: Conte
       <h3 className="font-jakarta text-sm font-bold text-lum-text-primary">Context Folder</h3>
       <p className="text-[11px] text-lum-text-muted leading-relaxed">
         Upload listing photos, floor plans, brand guides or a DESIGN.md spec —
-        they ride along as reference context for generation.
+        they ride along as reference context for generation. Images can also
+        become the canvas base; videos and PDFs stay context-only (never a
+        canvas base).
       </p>
 
       <div

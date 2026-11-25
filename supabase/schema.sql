@@ -345,3 +345,56 @@ create trigger on_auth_user_created
 insert into storage.buckets (id, name, public)
 values ('post-renders', 'post-renders', true)
 on conflict (id) do nothing;
+
+-- ── Special Ops addendum (DESIGN-special-ops-addendum.md §1, 2026-11-25) ──
+-- Gallery publishing + moderation. The owner runs the §1 block in the SQL
+-- Editor on the live project; this section keeps schema.sql authoritative
+-- for fresh setups and adds the matching RLS policies. All app code
+-- tolerates these columns being absent until the SQL is run.
+
+alter table public.posts
+  add column if not exists is_published boolean not null default true,
+  add column if not exists purpose text not null default 'social_post'
+    check (purpose in ('social_post','feature_sheet','open_house')),
+  add column if not exists moderated_at timestamptz,
+  add column if not exists moderated_by uuid references public.profiles(id);
+
+-- Admin flag (separate from the future role column — REGISTRATION-HANDOFF
+-- will fold this in when roles ship; keep both working).
+alter table public.profiles
+  add column if not exists is_admin boolean not null default false;
+
+-- Public read of published rows; owners read their own (incl. hidden —
+-- the owner's Post Folder shows "Hidden by moderation"); admins read
+-- everything (moderation view).
+drop policy if exists "posts_public_read" on public.posts;
+create policy "posts_public_read" on public.posts
+  for select using (
+    is_published = true
+    or auth.uid() = user_id
+    or exists (
+      select 1 from public.profiles
+      where profiles.id = auth.uid() and profiles.is_admin
+    )
+  );
+
+-- Admin moderation update — "Remove from Gallery" stamps moderated_at/by.
+-- Uses the admin's own user-scoped client (addendum §8); no service role.
+create policy "posts_admin_moderate" on public.posts
+  for update using (
+    exists (
+      select 1 from public.profiles
+      where profiles.id = auth.uid() and profiles.is_admin
+    )
+  ) with check (
+    exists (
+      select 1 from public.profiles
+      where profiles.id = auth.uid() and profiles.is_admin
+    )
+  );
+
+-- Studio export (addendum §5) queues scheduler rows as the signed-in agent.
+-- Postiz is deferred — queued rows wait; cancel/delete ships with the
+-- dashboard-consolidation session.
+create policy "publish_jobs_owner_insert" on public.publish_jobs
+  for insert with check (auth.uid() = user_id);

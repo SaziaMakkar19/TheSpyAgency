@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
 import { GalleryFeed } from "@/components/intel/GalleryFeed";
-import { getPosts } from "@/lib/data/posts";
+import { getGalleryPosts } from "@/lib/data/posts-server";
 
 export const metadata: Metadata = {
   title: "Intel — Post Gallery | The Spy Agency",
@@ -13,7 +13,9 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function IntelPage() {
-  const posts = await getPosts();
+  // Public: published posts only. Admins see everything (moderation view,
+  // addendum §6) — hidden rows carry a "Hidden" badge on their cards.
+  const posts = await getGalleryPosts();
 
   return (
     <div className="min-h-screen bg-lum-void text-lum-on-surface font-body">

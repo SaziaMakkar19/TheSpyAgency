@@ -64,3 +64,15 @@ export const DEFAULT_TEMPLATE_ID = "feed-4x5";
 export function getTemplate(id?: string | null): TemplateSpec {
   return (id && TEMPLATES[id]) || TEMPLATES[DEFAULT_TEMPLATE_ID];
 }
+
+/** Studio aspect picker ("4:5") → render template id. */
+export const TEMPLATE_ID_FOR_ASPECT: Record<TemplateAspect, string> = {
+  "4:5": "feed-4x5",
+  "1:1": "feed-1x1",
+  "9:16": "story-9x16",
+  "16:9": "wide-16x9",
+};
+
+export function templateIdForAspect(aspect: string): string {
+  return TEMPLATE_ID_FOR_ASPECT[aspect as TemplateAspect] ?? DEFAULT_TEMPLATE_ID;
+}

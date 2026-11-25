@@ -1,5 +1,21 @@
 import { getSupabaseBrowser, isSupabaseConfigured } from "@/lib/supabase/client";
 
+/** True when a PostgREST error means "this column doesn't exist yet" — the
+ *  addendum §1 SQL is the owner's manual step, so every write/read touching
+ *  the new columns must tolerate their absence until it runs. */
+export function isMissingColumnError(
+  error: { code?: string; message?: string } | null,
+  column: string,
+): boolean {
+  if (!error) return false;
+  if (error.code === "42703") return true; // undefined_column
+  const msg = error.message ?? "";
+  return (
+    msg.includes(column) &&
+    (msg.includes("does not exist") || msg.includes("schema cache"))
+  );
+}
+
 /**
  * Post — the gallery "dossier" unit shown in the Intel feed.
  * `gradientSeed` drives the local placeholder render until real
@@ -25,6 +41,13 @@ export interface Post {
   /** Real render URL (Supabase Storage) — when set, replaces the gradient placeholder. */
   imageUrl?: string;
   createdAt: string;
+  /** Gallery visibility (addendum §1 `is_published`). undefined = column not
+   *  in the DB yet (owner hasn't run the §1 SQL) — treat as published. */
+  isPublished?: boolean;
+  /** Post purpose (addendum §1: social_post | feature_sheet | open_house). */
+  purpose?: string;
+  /** Moderation stamp (addendum §1) — set when an admin hid the post. */
+  moderatedAt?: string | null;
 }
 
 export const GALLERY_TAGS = [
@@ -41,6 +64,7 @@ export const STYLE_PRESETS = [
   "Drone Elevation",
   "Sunset Glow",
   "Typography Poster",
+  "Lifestyle Poster",
   "Clean Editorial",
   "Nocturne Minimal",
   "Sun-drenched Biophilic",
@@ -235,16 +259,31 @@ export const SEED_POSTS: Post[] = [
 ];
 
 /** Fetch published gallery posts; falls back to the seed set when Supabase
- *  is not configured (so the site renders out of the box). */
+ *  is not configured (so the site renders out of the box).
+ *
+ *  Filters `is_published = true` (addendum §1) and tolerates the column
+ *  being absent by falling back to the legacy `published` flag. The
+ *  admin-aware variant (admins see ALL posts, §6) lives in
+ *  ./posts-server.ts — it needs the cookie-aware server client, which this
+ *  client-safe module can't import. */
 export async function getPosts(): Promise<Post[]> {
   const supabase = getSupabaseBrowser();
   if (!supabase) return SEED_POSTS;
 
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from("posts")
     .select("*")
-    .eq("published", true)
+    .eq("is_published", true)
     .order("created_at", { ascending: false });
+
+  if (isMissingColumnError(error, "is_published")) {
+    // §1 SQL not run yet — legacy visibility column.
+    ({ data, error } = await supabase
+      .from("posts")
+      .select("*")
+      .eq("published", true)
+      .order("created_at", { ascending: false }));
+  }
 
   if (error || !data || data.length === 0) return SEED_POSTS;
 
@@ -267,6 +306,9 @@ export async function getPosts(): Promise<Post[]> {
     gradientSeed: 0,
     imageUrl: row.image_url ?? undefined,
     createdAt: row.created_at,
+    isPublished: row.is_published ?? row.published ?? true,
+    purpose: row.purpose ?? "social_post",
+    moderatedAt: row.moderated_at ?? null,
   }));
 }
 

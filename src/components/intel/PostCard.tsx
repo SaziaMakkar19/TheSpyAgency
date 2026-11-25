@@ -100,6 +100,13 @@ export function PostCard({ post }: PostCardProps) {
                 Pro
               </span>
             )}
+            {/* §6 — hidden rows only reach this feed for admins (moderation
+                view) and the owner; the badge explains the absence. */}
+            {post.isPublished === false && (
+              <span className="px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wider bg-amber-400/20 text-amber-300 border border-amber-400/40">
+                Hidden
+              </span>
+            )}
           </div>
 
           <h3 className="font-jakarta text-[15px] font-semibold leading-snug text-lum-text-primary line-clamp-2">
