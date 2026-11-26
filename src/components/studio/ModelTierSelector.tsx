@@ -30,7 +30,7 @@ function groupLabelWithRole(group: ModelTierGroup): string {
  * row.
  *
  * Honest provider architecture:
- * Live image-to-image in AI Lab executes via Google AI (gemini-2.5-flash-image)
+ * Live image-to-image in AI Lab executes via Google AI (gemini-3.1-flash-lite-image)
  * with Ideogram 429 quota fallback. The dropdown selection configures the
  * token accounting tier and queued execution targets.
  */
@@ -71,7 +71,7 @@ export function ModelTierSelector({ value, onChange }: ModelTierSelectorProps) {
       <div className="space-y-1">
         <p className="text-[11px] text-lum-text-muted leading-relaxed">
           Live image-to-image is executed by{" "}
-          <span className="text-lum-text-primary font-medium">Google AI (Gemini 2.5 Flash Image)</span>
+          <span className="text-lum-text-primary font-medium">Google AI (Gemini 3.1 Flash-Lite Image)</span>
           , with automatic fallback to Ideogram on quota limits.
         </p>
         <p className="text-[11px] text-lum-text-muted/80 leading-relaxed">

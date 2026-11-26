@@ -14,8 +14,8 @@
  *                            // flag just marks the call for logging
  * }
  *
- * [OPEN] default provider: gemini-2.5-flash-image (already the posts-table
- * default; supports image input).
+ * [OPEN] default provider: gemini-3.1-flash-lite-image (Google's recommended
+ * successor to retiring gemini-2.5-flash-image; supports image input).
  *
  * Hardened 429/quota resilience:
  * On Gemini 429/quota failure, retries once with Ideogram image-edit / generate
@@ -36,7 +36,7 @@ import { resolveTier } from "@/lib/generation/tiers";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const MODEL = "gemini-2.5-flash-image";
+const MODEL = "gemini-3.1-flash-lite-image";
 
 const SYSTEM_INSTRUCTION =
   "Photorealistic real-estate marketing output. Preserve the property's " +
@@ -139,14 +139,17 @@ async function geminiImageGenerate(opts: ImageGenerateOptions): Promise<{ dataUr
   }
 
   const body = await res.json();
-  const partsOut: Array<{ inlineData?: { mimeType?: string; data?: string } }> =
-    body?.candidates?.[0]?.content?.parts ?? [];
-  const imagePart = partsOut.find((p) => p.inlineData?.data);
-  if (!imagePart?.inlineData?.data) {
+  const partsOut: Array<{
+    inlineData?: { mimeType?: string; data?: string };
+    inline_data?: { mime_type?: string; data?: string };
+  }> = body?.candidates?.[0]?.content?.parts ?? [];
+  const imagePart = partsOut.find((p) => p.inlineData?.data || p.inline_data?.data);
+  const data = imagePart?.inlineData?.data ?? imagePart?.inline_data?.data;
+  if (!data) {
     throw new Error("gemini returned no image bytes");
   }
-  const mime = imagePart.inlineData.mimeType ?? "image/png";
-  return { dataUrl: `data:${mime};base64,${imagePart.inlineData.data}` };
+  const mime = imagePart?.inlineData?.mimeType ?? imagePart?.inline_data?.mime_type ?? "image/png";
+  return { dataUrl: `data:${mime};base64,${data}` };
 }
 
 function toIdeogramAspect(aspectRatio?: string | null): string | undefined {

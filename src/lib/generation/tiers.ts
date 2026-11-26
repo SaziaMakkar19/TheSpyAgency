@@ -45,10 +45,11 @@ export const MODEL_TIERS: ModelTierGroup[] = [
   },
   {
     provider: "google-imagen",
-    label: "Google Imagen 4",
+    label: "Google AI (Gemini 3.1 Flash-Lite Image)",
     tiers: [
       { id: "draft", label: "Draft", costTokens: 1 },
       { id: "standard", label: "Standard", costTokens: 3 },
+      // Future Premium tier: gemini-nano-banana-2.1
       { id: "premium", label: "Premium", costTokens: 5 },
     ],
   },

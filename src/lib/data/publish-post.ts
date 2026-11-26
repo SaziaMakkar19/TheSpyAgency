@@ -52,7 +52,7 @@ export async function createGalleryPost(
     user_id: input.userId,
     title: input.title.slice(0, 200),
     prompt: input.prompt,
-    ai_model: input.aiModel ?? "gemini-2.5-flash-image",
+    ai_model: input.aiModel ?? "gemini-3.1-flash-lite-image",
     style_preset: input.stylePreset,
     aspect_ratio: input.aspectRatio,
     image_url: input.imageUrl,

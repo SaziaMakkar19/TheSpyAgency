@@ -50,7 +50,7 @@ create table if not exists public.posts (
   title        text not null,
   prompt       text not null,
   negative_prompt text,
-  ai_model     text not null default 'gemini-2.5-flash-image', -- what context/model was used
+  ai_model     text not null default 'gemini-2.5-flash-image', -- what context/model was used (legacy default; active engine migrated to gemini-3.1-flash-lite-image; gemini-nano-banana-2.1 reserved for future Premium tier; new rows write tier provider)
   style_preset text not null default 'Cinematic Luxury',
   aspect_ratio text not null default '4:5',
   tags         text[] not null default '{}',

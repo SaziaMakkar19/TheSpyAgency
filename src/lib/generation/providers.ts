@@ -44,7 +44,7 @@ export const GENERATION_PROVIDERS: GenerationProvider[] = [
   },
   {
     id: "google-imagen",
-    label: "Google Imagen 4",
+    label: "Google AI (Gemini 3.1 Flash-Lite Image)",
     blurb: "Photoreal architectural shots; strong composition at poster sizes.",
     envVar: "GOOGLE_AI_API_KEY",
     available: true,
