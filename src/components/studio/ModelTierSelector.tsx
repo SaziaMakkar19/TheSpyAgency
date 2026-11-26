@@ -4,6 +4,7 @@ import {
   AVAILABLE_TIER_GROUPS,
   MODEL_TIERS,
   resolveTier,
+  type ModelTierGroup,
 } from "@/lib/generation/tiers";
 
 interface ModelTierSelectorProps {
@@ -12,11 +13,26 @@ interface ModelTierSelectorProps {
   onChange: (value: string) => void;
 }
 
+function groupLabelWithRole(group: ModelTierGroup): string {
+  if (group.provider === "google-imagen") {
+    return `${group.label} (Active Image-to-Image Engine)`;
+  }
+  if (group.provider === "ideogram") {
+    return `${group.label} (429 Quota Fallback Engine)`;
+  }
+  return `${group.label} (REmix Queue Only)`;
+}
+
 /**
  * ModelTierSelector — the AI Lab / REmix model dropdown (DESIGN §3.5).
  * Groups model → quality tier; the resolved tier's placeholder token cost
  * drives the session token counter and credits_spent on the queued remix
- * row. Costs are PLACEHOLDERS pending the owner's pricing decision.
+ * row.
+ *
+ * Honest provider architecture:
+ * Live image-to-image in AI Lab executes via Google AI (gemini-2.5-flash-image)
+ * with Ideogram 429 quota fallback. The dropdown selection configures the
+ * token accounting tier and queued execution targets.
  */
 export function ModelTierSelector({ value, onChange }: ModelTierSelectorProps) {
   const { provider, tier } = resolveTier(value);
@@ -42,7 +58,7 @@ export function ModelTierSelector({ value, onChange }: ModelTierSelectorProps) {
         className="w-full rounded-xl bg-lum-surface-high/60 border border-lum-border-glass px-3 py-2.5 text-sm text-lum-text-primary font-medium focus:outline-none focus:ring-2 focus:ring-lum-primary/40"
       >
         {AVAILABLE_TIER_GROUPS.map((g) => (
-          <optgroup key={g.provider} label={g.label}>
+          <optgroup key={g.provider} label={groupLabelWithRole(g)}>
             {g.tiers.map((t) => (
               <option key={t.id} value={`${g.provider}:${t.id}`}>
                 {t.label} — {t.costTokens} {t.costTokens === 1 ? "token" : "tokens"}
@@ -52,10 +68,20 @@ export function ModelTierSelector({ value, onChange }: ModelTierSelectorProps) {
         ))}
       </select>
 
-      <p className="text-[11px] text-lum-text-muted leading-relaxed">
-        {group.label} · {tier.label} quality. Token costs are placeholders
-        until credit packs are decided.
-      </p>
+      <div className="space-y-1">
+        <p className="text-[11px] text-lum-text-muted leading-relaxed">
+          Live image-to-image is executed by{" "}
+          <span className="text-lum-text-primary font-medium">Google AI (Gemini 2.5 Flash Image)</span>
+          , with automatic fallback to Ideogram on quota limits.
+        </p>
+        <p className="text-[11px] text-lum-text-muted/80 leading-relaxed">
+          Selected tier ({group.label} · {tier.label}) sets token accounting:{" "}
+          <span className="text-lum-text-primary font-medium">
+            {tier.costTokens} {tier.costTokens === 1 ? "token" : "tokens"}
+          </span>
+          .
+        </p>
+      </div>
     </div>
   );
 }

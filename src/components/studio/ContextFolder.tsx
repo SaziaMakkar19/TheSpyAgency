@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import type { User } from "@supabase/supabase-js";
 import { getSupabaseBrowser } from "@/lib/supabase/client";
 import { parseDesignMd, type DesignMdResult, type TextSlotTemplate } from "@/lib/render/text-slots";
 
@@ -152,11 +153,8 @@ export function ContextFolder({ slotTemplate, onFilesChange, onDesignMd, onDesig
 
   const addFiles = async (incoming: FileList | File[]) => {
     setError(null);
-    const supabase = getSupabaseBrowser();
-    const {
-      data: { user },
-    } = supabase ? await supabase.auth.getUser() : { data: { user: null } };
 
+    const valid: { file: File; entry: ContextFile }[] = [];
     for (const file of Array.from(incoming)) {
       if (file.size > MAX_BYTES) {
         setError(`"${file.name}" exceeds the 25 MB cap.`);
@@ -178,10 +176,35 @@ export function ContextFolder({ slotTemplate, onFilesChange, onDesignMd, onDesig
         previewUrl: kind === "image" ? URL.createObjectURL(file) : null,
         status: "uploading",
       };
-      publish([...files, entry]);
+      valid.push({ file, entry });
+    }
 
+    if (valid.length === 0) return;
+
+    // Publish entries IMMEDIATELY so list entry and canvas base update in <1s
+    setFiles((current) => {
+      const next = [...current, ...valid.map((v) => v.entry)];
+      onFilesChange?.(next);
+      return next;
+    });
+
+    const supabase = getSupabaseBrowser();
+
+    // Wrap getUser in try/catch with ~3s timeout (protects against supabase-js Web Locks deadlock)
+    let user: User | null = null;
+    if (supabase) {
+      try {
+        const userPromise = supabase.auth.getUser().then(({ data }) => data?.user ?? null);
+        const timeoutPromise = new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000));
+        user = await Promise.race([userPromise, timeoutPromise]);
+      } catch {
+        user = null;
+      }
+    }
+
+    for (const { file, entry } of valid) {
       // ── DESIGN.md → slot pre-fill (client-side, no server needed) ──
-      if (kind === "markdown") {
+      if (entry.kind === "markdown") {
         const text = await file.text().catch(() => "");
         const parsed = text ? parseDesignMd(text, slotTemplate) : null;
         designMdIdRef.current = entry.id;
@@ -204,17 +227,23 @@ export function ContextFolder({ slotTemplate, onFilesChange, onDesignMd, onDesig
         finish(entry, { warning: "Sign in to persist uploads — file kept for this session only." });
         continue;
       }
-      const path = storagePathFor(user.id, file.name);
-      const { error: uploadError } = await supabase.storage
-        .from("context-uploads")
-        .upload(path, file);
-      if (uploadError) {
+      try {
+        const path = storagePathFor(user.id, file.name);
+        const { error: uploadError } = await supabase.storage
+          .from("context-uploads")
+          .upload(path, file);
+        if (uploadError) {
+          finish(entry, {
+            warning:
+              "Storage bucket 'context-uploads' isn't ready — run the §6 SQL, or the file stays session-only.",
+          });
+        } else {
+          finish(entry, { storagePath: path });
+        }
+      } catch {
         finish(entry, {
-          warning:
-            "Storage bucket 'context-uploads' isn't ready — run the §6 SQL, or the file stays session-only.",
+          warning: "Upload to storage failed — file kept for this session only.",
         });
-      } else {
-        finish(entry, { storagePath: path });
       }
     }
   };
@@ -251,7 +280,11 @@ export function ContextFolder({ slotTemplate, onFilesChange, onDesignMd, onDesig
         onDrop={(e) => {
           e.preventDefault();
           setDragging(false);
-          if (e.dataTransfer.files.length) void addFiles(e.dataTransfer.files);
+          if (e.dataTransfer.files.length) {
+            addFiles(e.dataTransfer.files).catch((err) =>
+              setError(err instanceof Error ? err.message : "Failed to upload files.")
+            );
+          }
         }}
         className={`rounded-xl border-2 border-dashed px-4 py-6 text-center transition-colors ${
           dragging
@@ -275,7 +308,11 @@ export function ContextFolder({ slotTemplate, onFilesChange, onDesignMd, onDesig
           accept={ACCEPT}
           className="hidden"
           onChange={(e) => {
-            if (e.target.files?.length) void addFiles(e.target.files);
+            if (e.target.files?.length) {
+              addFiles(e.target.files).catch((err) =>
+                setError(err instanceof Error ? err.message : "Failed to upload files.")
+              );
+            }
             e.target.value = "";
           }}
         />

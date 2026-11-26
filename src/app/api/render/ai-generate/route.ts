@@ -15,8 +15,13 @@
  * }
  *
  * [OPEN] default provider: gemini-2.5-flash-image (already the posts-table
- * default; supports image input). Ideogram remains selectable via tiers
- * where it supports i2i.
+ * default; supports image input).
+ *
+ * Hardened 429/quota resilience:
+ * On Gemini 429/quota failure, retries once with Ideogram image-edit / generate
+ * if IDEOGRAM_API_KEY is configured in the environment. If unconfigured or the
+ * retry fails, surfaces an error distinguishing "rate limit — retry in a minute"
+ * from "quota exhausted — check billing".
  *
  * System-level instruction (owner-approved): photorealistic real-estate
  * marketing output; preserve the property's geometry; no invented text
@@ -48,13 +53,28 @@ interface GeminiPart {
   inline_data?: { mime_type: string; data: string };
 }
 
-async function geminiImageGenerate(opts: {
+interface ImageGenerateOptions {
   prompt: string;
   image?: { mime: string; data: string } | null;
   aspectRatio?: string | null;
-}): Promise<{ dataUrl: string }> {
+}
+
+interface GeminiError extends Error {
+  code?: string;
+  status?: number;
+  is429OrQuota?: boolean;
+  isRateLimit?: boolean;
+  isQuotaExhausted?: boolean;
+  rawBody?: string;
+}
+
+async function geminiImageGenerate(opts: ImageGenerateOptions): Promise<{ dataUrl: string }> {
   const key = process.env.GOOGLE_AI_API_KEY ?? process.env.GEMINI_API_KEY;
-  if (!key) throw Object.assign(new Error("GOOGLE_AI_API_KEY is not set — generation is disarmed."), { code: "DISARMED" });
+  if (!key) {
+    throw Object.assign(new Error("GOOGLE_AI_API_KEY is not set — generation is disarmed."), {
+      code: "DISARMED",
+    });
+  }
 
   const parts: GeminiPart[] = [{ text: opts.prompt }];
   if (opts.image) {
@@ -78,8 +98,44 @@ async function geminiImageGenerate(opts: {
   );
 
   if (!res.ok) {
-    const text = (await res.text().catch(() => "")).slice(0, 300);
-    throw new Error(`gemini http ${res.status}: ${text}`);
+    const text = (await res.text().catch(() => "")).slice(0, 1000);
+    const lower = text.toLowerCase();
+
+    const is429OrQuota =
+      res.status === 429 ||
+      res.status === 403 ||
+      text.includes("RESOURCE_EXHAUSTED") ||
+      text.includes("QUOTA_EXCEEDED") ||
+      lower.includes("quota") ||
+      lower.includes("rate limit") ||
+      lower.includes("ratelimit");
+
+    const isRateLimit =
+      lower.includes("per minute") ||
+      lower.includes("per_minute") ||
+      lower.includes("rate limit") ||
+      lower.includes("ratelimit") ||
+      lower.includes("rpm") ||
+      lower.includes("tpm");
+
+    const isQuotaExhausted =
+      is429OrQuota &&
+      !isRateLimit &&
+      (lower.includes("quota") ||
+        lower.includes("billing") ||
+        lower.includes("plan") ||
+        lower.includes("per day") ||
+        lower.includes("per_day") ||
+        lower.includes("daily") ||
+        text.includes("RESOURCE_EXHAUSTED"));
+
+    const err: GeminiError = new Error(`gemini http ${res.status}: ${text.slice(0, 300)}`);
+    err.status = res.status;
+    err.is429OrQuota = is429OrQuota;
+    err.isRateLimit = isRateLimit;
+    err.isQuotaExhausted = isQuotaExhausted || (is429OrQuota && !isRateLimit);
+    err.rawBody = text;
+    throw err;
   }
 
   const body = await res.json();
@@ -91,6 +147,95 @@ async function geminiImageGenerate(opts: {
   }
   const mime = imagePart.inlineData.mimeType ?? "image/png";
   return { dataUrl: `data:${mime};base64,${imagePart.inlineData.data}` };
+}
+
+function toIdeogramAspect(aspectRatio?: string | null): string | undefined {
+  if (!aspectRatio) return undefined;
+  const normalized = aspectRatio.replace(":", "_");
+  return `ASPECT_${normalized}`;
+}
+
+async function ideogramImageGenerate(opts: ImageGenerateOptions): Promise<{ dataUrl: string }> {
+  // Check env var registered in src/lib/generation/providers.ts (IDEOGRAM_API_KEY)
+  const key = process.env.IDEOGRAM_API_KEY;
+  if (!key) {
+    throw new Error("IDEOGRAM_API_KEY is not configured for fallback.");
+  }
+
+  const aspect = toIdeogramAspect(opts.aspectRatio);
+
+  if (opts.image) {
+    // Image-to-image remix / edit
+    const buffer = Buffer.from(opts.image.data, "base64");
+    const blob = new Blob([buffer], { type: opts.image.mime });
+
+    const form = new FormData();
+    form.append("image_file", blob, "source.png");
+    form.append(
+      "image_request",
+      JSON.stringify({
+        prompt: opts.prompt,
+        model: "V_2",
+        ...(aspect ? { aspect_ratio: aspect } : {}),
+      }),
+    );
+
+    const res = await fetch("https://api.ideogram.ai/remix", {
+      method: "POST",
+      headers: {
+        "Api-Key": key,
+      },
+      body: form,
+    });
+
+    if (!res.ok) {
+      const errText = (await res.text().catch(() => "")).slice(0, 300);
+      throw new Error(`ideogram remix http ${res.status}: ${errText}`);
+    }
+
+    const data = await res.json();
+    const remoteUrl = data?.data?.[0]?.url;
+    if (!remoteUrl) throw new Error("Ideogram remix returned no image URL");
+
+    const imgRes = await fetch(remoteUrl);
+    if (!imgRes.ok) throw new Error("Could not fetch rendered image from Ideogram");
+    const imgBuf = await imgRes.arrayBuffer();
+    const mime = imgRes.headers.get("content-type") || "image/png";
+    const base64 = Buffer.from(imgBuf).toString("base64");
+    return { dataUrl: `data:${mime};base64,${base64}` };
+  } else {
+    // Text-to-image generation (e.g. poster background)
+    const res = await fetch("https://api.ideogram.ai/generate", {
+      method: "POST",
+      headers: {
+        "Api-Key": key,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        image_request: {
+          prompt: opts.prompt,
+          model: "V_2",
+          ...(aspect ? { aspect_ratio: aspect } : {}),
+        },
+      }),
+    });
+
+    if (!res.ok) {
+      const errText = (await res.text().catch(() => "")).slice(0, 300);
+      throw new Error(`ideogram generate http ${res.status}: ${errText}`);
+    }
+
+    const data = await res.json();
+    const remoteUrl = data?.data?.[0]?.url;
+    if (!remoteUrl) throw new Error("Ideogram generate returned no image URL");
+
+    const imgRes = await fetch(remoteUrl);
+    if (!imgRes.ok) throw new Error("Could not fetch rendered image from Ideogram");
+    const imgBuf = await imgRes.arrayBuffer();
+    const mime = imgRes.headers.get("content-type") || "image/png";
+    const base64 = Buffer.from(imgBuf).toString("base64");
+    return { dataUrl: `data:${mime};base64,${base64}` };
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -130,10 +275,48 @@ export async function POST(req: NextRequest) {
         tokensCharged: tier.costTokens,
       });
     } catch (err) {
-      const e = err as Error & { code?: string };
+      const e = err as GeminiError;
       if (e.code === "DISARMED") {
         return Response.json({ error: e.message }, { status: 503 });
       }
+
+      // Hardened 429/quota resilience
+      if (e.is429OrQuota) {
+        console.warn("Gemini 429/quota error encountered:", e.message);
+
+        // Retry once with the Ideogram image-edit / generate path if IDEOGRAM_API_KEY is configured
+        if (process.env.IDEOGRAM_API_KEY) {
+          try {
+            console.log("Retrying image generation once with Ideogram fallback...");
+            const fallbackResult = await ideogramImageGenerate({
+              prompt: composed,
+              image,
+              aspectRatio: aspect,
+            });
+            return Response.json({
+              ok: true,
+              imageDataUrl: fallbackResult.dataUrl,
+              model: "ideogram-3.0",
+              provider: "ideogram",
+              tokensCharged: tier.costTokens,
+              fallbackNotice: "Rendered via Ideogram fallback (Google AI quota limit).",
+            });
+          } catch (fallbackErr) {
+            console.error("Ideogram fallback retry failed:", fallbackErr);
+          }
+        }
+
+        // Make the error message distinguish "rate limit — retry in a minute" from "quota exhausted — check billing"
+        const reason = e.isRateLimit
+          ? "rate limit — retry in a minute"
+          : "quota exhausted — check billing";
+
+        return Response.json(
+          { error: `Generation failed — ${reason}. The canvas is unchanged.` },
+          { status: 429 },
+        );
+      }
+
       console.error("ai-generate failed:", e.message);
       return Response.json(
         { error: `Generation failed — ${e.message}. The canvas is unchanged.` },

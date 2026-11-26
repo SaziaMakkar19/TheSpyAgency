@@ -156,13 +156,13 @@ export function AILabStudio({ sourcePost }: AILabStudioProps) {
   }, [post.listingNo]);
 
   // §2 — a successful upload ALWAYS lands in the Context Folder (handled
-  // there) AND becomes the canvas base (here). Latest ready image wins;
+  // there) AND becomes the canvas base (here). Latest image wins;
   // videos/PDFs never become the base.
   const handleFilesChange = (files: ContextFile[]) => {
     setContextFiles(files);
     const newest = [...files]
       .reverse()
-      .find((f) => f.kind === "image" && f.status === "ready");
+      .find((f) => f.kind === "image");
     if (!newest) {
       if (canvasBase?.source === "upload") setCanvasBase(null);
       baseFileIdRef.current = null;
