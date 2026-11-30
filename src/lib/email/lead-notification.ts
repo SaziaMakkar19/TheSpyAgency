@@ -6,13 +6,16 @@
  *
  * Discipline: this function NEVER throws. It runs inside `after()` in the
  * lead route, so a notification failure must never fail or delay the POST
- * that recorded the lead. When RESEND_API_KEY is absent we log
- * "lead email disarmed" and skip — the leads inbox remains the source of
- * truth either way.
+ * that recorded the lead. Two kill layers, checked in order:
+ *   1. site_settings.lead_email_enabled (Session 4.7) — an admin can
+ *      silence ALL outbound lead email from /leads without touching env.
+ *   2. RESEND_API_KEY absent — the deepest backstop.
+ * The leads inbox remains the source of truth either way.
  */
 import { Resend } from "resend";
 import { lookupListing } from "@/lib/bridge/client";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
+import { isLeadEmailEnabledCached } from "@/lib/site-settings";
 
 const FROM = "The Spy Agency Leads <leads@thespyagency.com>";
 const INBOX_URL = "https://thespyagency.com/leads";
@@ -27,6 +30,13 @@ export async function notifyAgentNewLead(opts: {
   requestedAt: Date;
   note: string | null;
 }): Promise<void> {
+  // Kill switch first (Session 4.7): an admin "off" wins even when a
+  // Resend key is configured.
+  if (!(await isLeadEmailEnabledCached())) {
+    console.log("lead email disabled by admin");
+    return;
+  }
+
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
     console.log("lead email disarmed: RESEND_API_KEY absent — lead recorded, no email sent");

@@ -10,6 +10,9 @@ import {
   type Lead,
 } from "@/lib/landing/leads";
 import { LeadRowActions } from "@/components/leads/lead-row-actions";
+import { LeadEmailToggle } from "@/components/leads/lead-email-toggle";
+import { isAdminEmail } from "@/lib/admin";
+import { getLeadEmailEnabled } from "@/lib/site-settings";
 
 export const metadata: Metadata = {
   title: "Leads Inbox — Head Quarters | The Spy Agency",
@@ -19,18 +22,28 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({
+  children,
+  action,
+}: {
+  children: React.ReactNode;
+  /** Header-right slot (admin kill switch) — empty for anonymous visitors. */
+  action?: React.ReactNode;
+}) {
   return (
     <div className="min-h-screen bg-lum-void text-lum-on-surface font-body">
       <Navbar />
       <main className="max-w-6xl mx-auto px-6 pt-28 pb-16">
-        <div className="mb-8 space-y-2">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-lum-primary-bright">
-            The Spy Agency / Head Quarters
-          </p>
-          <h1 className="font-jakarta text-3xl sm:text-4xl font-extrabold tracking-tight text-lum-text-primary">
-            Leads Inbox
-          </h1>
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+          <div className="space-y-2">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-lum-primary-bright">
+              The Spy Agency / Head Quarters
+            </p>
+            <h1 className="font-jakarta text-3xl sm:text-4xl font-extrabold tracking-tight text-lum-text-primary">
+              Leads Inbox
+            </h1>
+          </div>
+          {action}
         </div>
         {children}
       </main>
@@ -149,6 +162,13 @@ export default async function LeadsPage() {
   let leads: Lead[] = [];
   let loadError: string | null = null;
   const supabase = await getSupabaseServer();
+
+  // Admin kill switch (Session 4.7): visible to admins only; current state
+  // read through the user-scoped client (RLS `site_settings_auth_read`).
+  const admin = isAdminEmail(user.email);
+  const leadEmailEnabled =
+    admin && supabase ? await getLeadEmailEnabled(supabase) : true;
+
   if (supabase) {
     try {
       leads = await listLeads(supabase);
@@ -159,11 +179,15 @@ export default async function LeadsPage() {
   }
 
   return (
-    <Shell>
+    <Shell
+      action={
+        admin ? <LeadEmailToggle initialEnabled={leadEmailEnabled} /> : null
+      }
+    >
       <p className="max-w-2xl text-sm text-lum-text-muted -mt-4 mb-8">
         Showing requests from your co-branded landing pages, attributed to you
-        via your link — never to the listing brokerage. Email alerts are off at
-        MVP (SMTP disarmed), so this inbox is the source of truth.
+        via your link — never to the listing brokerage. Email alerts are
+        fire-and-forget — this inbox is the source of truth.
       </p>
 
       {loadError && (
