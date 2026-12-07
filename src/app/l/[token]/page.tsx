@@ -5,6 +5,8 @@ import { lookupListing, type ListingBrief } from "@/lib/bridge/client";
 import { resolveParticipantBrand, type ParticipantBrand, DEFAULT_ACCENT } from "@/lib/render/participant";
 import { BookingForm } from "@/components/landing/booking-form";
 import { ListingChat } from "@/components/landing/listing-chat";
+import { AgentTopBar } from "@/components/landing/agent-top-bar";
+import { HeroCarousel } from "@/components/landing/hero-carousel";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +23,14 @@ function titleCase(s: string): string {
     .join(" ");
 }
 
+function formatVirtualTourEmbedUrl(url: string): string {
+  const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]+)/);
+  if (ytMatch) {
+    return `https://www.youtube.com/embed/${ytMatch[1]}`;
+  }
+  return url;
+}
+
 export async function generateMetadata({
   params,
 }: {
@@ -30,7 +40,7 @@ export async function generateMetadata({
   const link = await resolveLandingLink(token);
   return {
     title: link
-      ? `Private tour — MLS® #${link.listing_no} | The Spy Agency`
+      ? `Private Tour – MLS® ${link.listing_no} | The Spy Agency`
       : "Listing | The Spy Agency",
     robots: { index: false }, // participant links are shared, not indexed
   };
@@ -45,7 +55,12 @@ function SpecChip({ children }: { children: React.ReactNode }) {
 }
 
 function initialsOf(name: string): string {
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join("");
 }
 
 function PageShell({
@@ -66,8 +81,8 @@ function PageShell({
       {/* Slim brand bar */}
       <header className="border-b border-lum-border-glass">
         <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
-          <span className="font-jakarta font-extrabold tracking-tight text-lum-text-primary">
-            THE SPY <span className="text-lum-primary-bright">AGENCY</span>
+          <span className="font-jakarta font-extrabold tracking-tight text-white">
+            THE SPY AGENCY
           </span>
           <span className="text-[10px] uppercase tracking-[0.2em] text-lum-text-muted">
             Private presentation
@@ -76,52 +91,18 @@ function PageShell({
       </header>
 
       <main className="max-w-6xl mx-auto px-6 py-8 space-y-8">
-        {/* Hero */}
-        <section
-          className="relative rounded-2xl overflow-hidden border border-lum-border-glass bg-lum-surface"
-          style={{ aspectRatio: "16/8", minHeight: 320 }}
-        >
-          {brief?.photoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={brief.photoUrl}
-              alt={address ?? "Listing photo"}
-              className="absolute inset-0 w-full h-full object-cover"
-            />
-          ) : (
-            <div className="absolute inset-0 flex items-center justify-center text-lum-text-muted text-sm">
-              {brief ? "No photo on file for this listing." : "Listing details are temporarily unavailable."}
-            </div>
-          )}
-          <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
+        {/* Top Designated Agent Bar (above hero) */}
+        <AgentTopBar
+          brand={brand}
+          token={token}
+          agentFirstName={firstName}
+          accent={accent}
+        />
 
-          {brief && (
-            <>
-              <div className="absolute top-5 left-6 right-6 flex items-start justify-between gap-4">
-                <h1 className="font-jakarta text-2xl sm:text-3xl font-extrabold tracking-tight text-white leading-tight max-w-[65%]">
-                  {address}
-                </h1>
-                {brief.price > 0 && (
-                  <span className="font-jakarta text-2xl sm:text-3xl font-extrabold text-white whitespace-nowrap">
-                    ${brief.price.toLocaleString("en-CA")}
-                  </span>
-                )}
-              </div>
-              <div className="absolute bottom-5 left-6 right-6 flex items-end justify-between gap-4">
-                <p className="text-xs sm:text-sm text-white/80">
-                  {brief.agentName ? `Listed by ${brief.agentName}` : ""}
-                  {brief.agentName && brief.brokerage ? " · " : ""}
-                  {brief.brokerage ?? ""}
-                </p>
-                <span className="px-3 py-1.5 rounded-lg bg-black/60 backdrop-blur border border-white/15 text-[11px] font-semibold text-white/90 whitespace-nowrap">
-                  MLS® #{brief.mlsNo} · {brief.status === "Active" ? "Verified Active" : brief.status}
-                </span>
-              </div>
-            </>
-          )}
-        </section>
+        {/* Hero Gallery Carousel & Bottom Overlay */}
+        <HeroCarousel brief={brief} address={address} />
 
-        {/* Specs */}
+        {/* Property Specs Pills */}
         {brief && (
           <section className="flex flex-wrap gap-2">
             {brief.beds > 0 && <SpecChip>{brief.beds} Bed</SpecChip>}
@@ -134,8 +115,38 @@ function PageShell({
           </section>
         )}
 
-        {/* Brand card + booking */}
-        <section className="grid md:grid-cols-2 gap-6">
+        {/* MLS Listing Description (PublicRemarks) */}
+        {brief?.publicRemarks && (
+          <section className="rounded-xl border border-lum-border-glass bg-lum-surface/40 p-5 space-y-2">
+            <h2 className="font-jakarta text-xs font-semibold uppercase tracking-[0.12em] text-lum-text-muted">
+              Property Description
+            </h2>
+            <p className="text-sm text-lum-text-primary leading-relaxed whitespace-pre-line">
+              {brief.publicRemarks}
+            </p>
+          </section>
+        )}
+
+        {/* Virtual Tour Embed (Matterport/YouTube) — CRITICAL: Render nothing if absent */}
+        {brief?.virtualTourUrl && (
+          <section className="rounded-xl border border-lum-border-glass bg-lum-surface/40 p-5 space-y-3">
+            <h2 className="font-jakarta text-xs font-semibold uppercase tracking-[0.12em] text-lum-text-muted">
+              Virtual Tour
+            </h2>
+            <div className="relative w-full aspect-video rounded-lg overflow-hidden border border-lum-border-glass bg-black">
+              <iframe
+                src={formatVirtualTourEmbedUrl(brief.virtualTourUrl)}
+                title="Virtual Tour"
+                className="w-full h-full border-0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                allowFullScreen
+              />
+            </div>
+          </section>
+        )}
+
+        {/* Bottom Buyer's Agent Branding + Inline Booking & Chat */}
+        <section className="grid md:grid-cols-2 gap-6 items-start">
           <div className="rounded-xl border border-lum-border-glass bg-lum-surface/40 p-5 space-y-4">
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-lum-text-muted">
               Your contact for this home
@@ -146,12 +157,12 @@ function PageShell({
                 <img
                   src={brand.headshotUrl}
                   alt={brand.displayName}
-                  className="w-16 h-16 rounded-full object-cover border-2"
+                  className="w-16 h-16 rounded-full object-cover border-2 shrink-0"
                   style={{ borderColor: accent }}
                 />
               ) : (
                 <div
-                  className="w-16 h-16 rounded-full flex items-center justify-center font-jakarta font-extrabold text-xl text-lum-void"
+                  className="w-16 h-16 rounded-full flex items-center justify-center font-jakarta font-extrabold text-xl text-lum-void shrink-0"
                   style={{ backgroundColor: accent }}
                 >
                   {initialsOf(brand.displayName)}
@@ -174,6 +185,19 @@ function PageShell({
                 <p>
                   <a href={`mailto:${brand.email}`} className="font-semibold" style={{ color: accent }}>
                     {brand.email}
+                  </a>
+                </p>
+              )}
+              {brand.whatsapp && (
+                <p>
+                  <a
+                    href={`https://wa.me/${brand.whatsapp.replace(/\D/g, "")}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold flex items-center gap-1.5"
+                    style={{ color: "#25D366" }}
+                  >
+                    WhatsApp: {brand.whatsapp}
                   </a>
                 </p>
               )}
@@ -201,7 +225,7 @@ function PageShell({
         <footer className="pt-2 pb-6 border-t border-lum-border-glass text-[11px] text-lum-text-muted space-y-1">
           {brief && (
             <p>
-              Listing data: Greater Vancouver REALTORS® MLS® feed · MLS® #{brief.mlsNo}
+              Listing data: Greater Vancouver REALTORS® MLS® feed · MLS® {brief.mlsNo}
               {brief.brokerage ? ` · Courtesy of ${brief.brokerage}` : ""}.
               Information believed reliable but not guaranteed.
             </p>
@@ -237,6 +261,7 @@ export default async function LandingPage({
       brokerage: null,
       phone: null,
       email: null,
+      whatsapp: null,
       headshotUrl: null,
       logoUrl: null,
       accentColor: DEFAULT_ACCENT,

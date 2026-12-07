@@ -55,6 +55,8 @@ export interface ListingBrief {
   photoUrl: string | null;
   /** All listing photos, Bridge `Order` (the carousel source — DESIGN §4.2). */
   photos: string[];
+  publicRemarks?: string | null;
+  virtualTourUrl?: string | null;
   priceHistory: PriceHistoryEvent[];
   comps: CompSale[];
   /**
@@ -94,6 +96,9 @@ const SAMPLE: ListingBrief = {
   photos: [
     'https://images.unsplash.com/photo-1568605114967-8130f3a36994?w=1200&q=80',
   ],
+  publicRemarks:
+    'Spectacular custom-built residence in prestigious West Vancouver. Featuring open-concept living, chef’s kitchen with premium appliances, expansive primary suite, and private landscaped grounds. Minutes to top schools, seawall, and recreation.',
+  virtualTourUrl: null,
   priceHistory: [
     { date: '2026-09-28', event: 'Listed', price: 3498000 },
     { date: '2026-09-28', event: 'Previous sale', price: 2610000 },
@@ -183,6 +188,8 @@ export function normalizeBridgeListing(raw: any, member: any = {}, officeName: s
     status: raw.MlsStatus ?? raw.StandardStatus ?? 'Active',
     photoUrl: photos[0]?.MediaURL ?? null,
     photos: photos.map((m: { MediaURL?: string }) => m.MediaURL).filter(Boolean) as string[],
+    publicRemarks: (raw.PublicRemarks ?? raw.Remarks ?? null) as string | null,
+    virtualTourUrl: (raw.VirtualTourURLUnbranded ?? raw.VirtualTourURLBranded ?? raw.VirtualTourURL ?? null) as string | null,
     priceHistory,
     comps: [],
     marketHeat: null,

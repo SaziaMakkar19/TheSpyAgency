@@ -2,6 +2,26 @@
 
 import { useState } from "react";
 
+const TIME_SLOTS = [
+  { value: "11:00", label: "11:00 AM" },
+  { value: "11:30", label: "11:30 AM" },
+  { value: "12:00", label: "12:00 PM" },
+  { value: "12:30", label: "12:30 PM" },
+  { value: "13:00", label: "1:00 PM" },
+  { value: "13:30", label: "1:30 PM" },
+  { value: "14:00", label: "2:00 PM" },
+  { value: "14:30", label: "2:30 PM" },
+  { value: "15:00", label: "3:00 PM" },
+  { value: "15:30", label: "3:30 PM" },
+  { value: "16:00", label: "4:00 PM" },
+  { value: "16:30", label: "4:30 PM" },
+  { value: "17:00", label: "5:00 PM" },
+  { value: "17:30", label: "5:30 PM" },
+  { value: "18:00", label: "6:00 PM" },
+  { value: "18:30", label: "6:30 PM" },
+  { value: "19:00", label: "7:00 PM" },
+];
+
 /**
  * Booking form on the co-branded landing page. Posts to /api/landing/lead;
  * the link token carries the attribution so the request lands in the owning
@@ -11,10 +31,14 @@ export function BookingForm({
   token,
   agentFirstName,
   accent,
+  title = "Book a private showing",
+  onSuccess,
 }: {
   token: string;
   agentFirstName: string;
   accent: string;
+  title?: string;
+  onSuccess?: () => void;
 }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -39,6 +63,9 @@ export function BookingForm({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Something went wrong.");
       setDone(true);
+      if (onSuccess) {
+        onSuccess();
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
@@ -63,7 +90,7 @@ export function BookingForm({
   return (
     <form onSubmit={submit} className="rounded-xl border border-lum-border-glass bg-lum-surface/40 p-5 space-y-3">
       <h3 className="font-jakarta text-sm font-bold text-lum-text-primary">
-        Book a private showing
+        {title}
       </h3>
 
       <input
@@ -77,24 +104,72 @@ export function BookingForm({
         aria-hidden="true"
       />
 
-      <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)}
-        placeholder="Your name" required maxLength={120} />
-      <input className={inputCls} type="email" value={email} onChange={(e) => setEmail(e.target.value)}
-        placeholder="Your email" required maxLength={200} />
+      <input
+        className={inputCls}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="Your name"
+        required
+        maxLength={120}
+      />
+      <input
+        className={inputCls}
+        type="email"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        placeholder="Your email"
+        required
+        maxLength={200}
+      />
 
-      <div className="grid grid-cols-2 gap-2">
-        <input className={inputCls} type="date" value={date} onChange={(e) => setDate(e.target.value)}
-          required min={new Date().toISOString().slice(0, 10)} />
-        <select className={inputCls} value={time} onChange={(e) => setTime(e.target.value)}>
-          {["09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00"].map((t) => (
-            <option key={t} value={t}>{t}</option>
-          ))}
-        </select>
+      <div>
+        <label className="block text-[11px] font-semibold uppercase tracking-wider text-lum-text-muted mb-1">
+          Select Date
+        </label>
+        <input
+          className={inputCls}
+          type="date"
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+          required
+          min={new Date().toISOString().slice(0, 10)}
+        />
       </div>
 
-      <textarea className={`${inputCls} resize-none`} rows={2} value={note}
+      <div>
+        <label className="block text-[11px] font-semibold uppercase tracking-wider text-lum-text-muted mb-1.5">
+          Select Time Slot
+        </label>
+        <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5 max-h-40 overflow-y-auto p-1.5 rounded-lg bg-lum-surface/60 border border-lum-border-glass">
+          {TIME_SLOTS.map((slot) => {
+            const isSelected = time === slot.value;
+            return (
+              <button
+                key={slot.value}
+                type="button"
+                onClick={() => setTime(slot.value)}
+                className={`px-2 py-1.5 rounded text-xs font-semibold transition-all border text-center ${
+                  isSelected
+                    ? "text-lum-void border-transparent font-bold"
+                    : "bg-lum-surface/80 border-lum-border-glass text-lum-text-muted hover:text-lum-text-primary hover:border-lum-primary/50"
+                }`}
+                style={isSelected ? { backgroundColor: accent } : undefined}
+              >
+                {slot.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <textarea
+        className={`${inputCls} resize-none`}
+        rows={2}
+        value={note}
         onChange={(e) => setNote(e.target.value)}
-        placeholder="Anything we should know? (optional)" maxLength={1000} />
+        placeholder="Anything we should know? (optional)"
+        maxLength={1000}
+      />
 
       <button
         type="submit"

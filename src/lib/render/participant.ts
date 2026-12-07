@@ -20,6 +20,7 @@ export interface ParticipantBrand {
   /** Contact particulars — onboarding collects these; null until provided. */
   phone: string | null;
   email: string | null;
+  whatsapp?: string | null;
   /** Headshot URL (background-removed at onboarding) — null until uploaded. */
   headshotUrl: string | null;
   /** Brokerage/personal logo URL — null until uploaded. */
@@ -42,7 +43,7 @@ export async function resolveParticipantBrand(userId: string): Promise<Participa
 
   const { data: profile, error } = await supabase
     .from("profiles")
-    .select("full_name, brokerage, license_no")
+    .select("*")
     .eq("id", userId)
     .single();
   if (error || !profile) return null;
@@ -57,13 +58,18 @@ export async function resolveParticipantBrand(userId: string): Promise<Participa
     email = null;
   }
 
+  // Safe cast: onboarding may introduce whatsapp or direct contact overrides
+  // on public.profiles without breaking existing schemas.
+  const p = profile as Record<string, unknown>;
+
   return {
-    displayName: profile.full_name || "Agent",
-    brokerage: profile.brokerage ?? null,
-    phone: null,        // onboarding
-    email,
-    headshotUrl: null,  // onboarding
-    logoUrl: null,      // onboarding
-    accentColor: DEFAULT_ACCENT,
+    displayName: (p.full_name as string) || "Agent",
+    brokerage: (p.brokerage as string) ?? null,
+    phone: (p.phone as string) ?? null,        // onboarding
+    email: (p.email as string) ?? email,
+    whatsapp: (p.whatsapp as string) ?? null,  // onboarding
+    headshotUrl: (p.headshot_url as string) ?? null,  // onboarding
+    logoUrl: (p.logo_url as string) ?? null,      // onboarding
+    accentColor: (p.accent_color as string) || DEFAULT_ACCENT,
   };
 }
