@@ -81,7 +81,7 @@ export function AgentTopBar({
           )}
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-lum-text-muted">
-              Your contact for this home
+              For more information
             </p>
             <p className="font-jakarta text-base sm:text-lg font-bold text-lum-text-primary leading-tight">
               {brand.displayName}

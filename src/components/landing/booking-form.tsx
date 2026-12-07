@@ -127,7 +127,7 @@ export function BookingForm({
           Select Date
         </label>
         <input
-          className={inputCls}
+          className={`${inputCls} [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:filter [&::-webkit-calendar-picker-indicator]:invert [&::-webkit-calendar-picker-indicator]:cursor-pointer`}
           type="date"
           value={date}
           onChange={(e) => setDate(e.target.value)}

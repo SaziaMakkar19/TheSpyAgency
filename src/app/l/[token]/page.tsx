@@ -82,7 +82,7 @@ function PageShell({
       <header className="border-b border-lum-border-glass">
         <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
           <span className="font-jakarta font-extrabold tracking-tight text-white">
-            THE SPY AGENCY
+            BOOK A TOUR
           </span>
           <span className="text-[10px] uppercase tracking-[0.2em] text-lum-text-muted">
             Private presentation
@@ -145,11 +145,11 @@ function PageShell({
           </section>
         )}
 
-        {/* Bottom Buyer's Agent Branding + Inline Booking & Chat */}
+        {/* 1. Bottom Buyer's Agent Branding + Inline Booking Form */}
         <section className="grid md:grid-cols-2 gap-6 items-start">
           <div className="rounded-xl border border-lum-border-glass bg-lum-surface/40 p-5 space-y-4">
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-lum-text-muted">
-              Your contact for this home
+              For more information
             </p>
             <div className="flex items-center gap-4">
               {brand.headshotUrl ? (
@@ -202,13 +202,9 @@ function PageShell({
                 </p>
               )}
             </div>
-            <p className="text-[11px] text-lum-text-muted">
-              Leads from this page go to {firstName} — they do not become the
-              property of the listing brokerage.
-            </p>
           </div>
 
-          <div className="space-y-4">
+          <div>
             {brief ? (
               <BookingForm token={token} agentFirstName={firstName} accent={accent} />
             ) : (
@@ -217,12 +213,16 @@ function PageShell({
                 check back shortly or contact {firstName} directly.
               </div>
             )}
-            <ListingChat token={token} agentFirstName={firstName} accent={accent} />
           </div>
         </section>
 
-        {/* Compliance footer */}
-        <footer className="pt-2 pb-6 border-t border-lum-border-glass text-[11px] text-lum-text-muted space-y-1">
+        {/* 2. Grounded Listing Chatbot (full-width stacked cleanly below) */}
+        <section>
+          <ListingChat token={token} agentFirstName={firstName} accent={accent} />
+        </section>
+
+        {/* 3. Powered by: THE SPY AGENCY footer (below the AI chatbot box) */}
+        <footer className="pt-4 pb-8 border-t border-lum-border-glass text-[11px] text-lum-text-muted space-y-2">
           {brief && (
             <p>
               Listing data: Greater Vancouver REALTORS® MLS® feed · MLS® {brief.mlsNo}
@@ -230,7 +230,10 @@ function PageShell({
               Information believed reliable but not guaranteed.
             </p>
           )}
-          <p>Presented by {brand.displayName} via The Spy Agency.</p>
+          <p>Presented by {brand.displayName}.</p>
+          <p className="font-jakarta text-xs font-semibold tracking-wider text-lum-text-primary pt-1">
+            Powered by: THE SPY AGENCY
+          </p>
         </footer>
       </main>
     </div>
