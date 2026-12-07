@@ -4,6 +4,7 @@ import { resolveLandingLink } from "@/lib/landing/links";
 import { lookupListing, type ListingBrief } from "@/lib/bridge/client";
 import { resolveParticipantBrand, type ParticipantBrand, DEFAULT_ACCENT } from "@/lib/render/participant";
 import { BookingForm } from "@/components/landing/booking-form";
+import { ListingChat } from "@/components/landing/listing-chat";
 
 export const dynamic = "force-dynamic";
 
@@ -183,14 +184,17 @@ function PageShell({
             </p>
           </div>
 
-          {brief ? (
-            <BookingForm token={token} agentFirstName={firstName} accent={accent} />
-          ) : (
-            <div className="rounded-xl border border-lum-border-glass bg-lum-surface/40 p-5 text-sm text-lum-text-muted flex items-center">
-              Booking opens as soon as the listing feed is reachable — please
-              check back shortly or contact {firstName} directly.
-            </div>
-          )}
+          <div className="space-y-4">
+            {brief ? (
+              <BookingForm token={token} agentFirstName={firstName} accent={accent} />
+            ) : (
+              <div className="rounded-xl border border-lum-border-glass bg-lum-surface/40 p-5 text-sm text-lum-text-muted flex items-center">
+                Booking opens as soon as the listing feed is reachable — please
+                check back shortly or contact {firstName} directly.
+              </div>
+            )}
+            <ListingChat token={token} agentFirstName={firstName} accent={accent} />
+          </div>
         </section>
 
         {/* Compliance footer */}

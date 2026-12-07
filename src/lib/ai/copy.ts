@@ -42,13 +42,15 @@ STRICT RULES:
 Return JSON ONLY in this exact shape:
 {"variations":[{"angle":"lifestyle","hook":"...","headline":"...","cta":"..."},{"angle":"value","hook":"...","headline":"...","cta":"..."},{"angle":"feature","hook":"...","headline":"...","cta":"..."}]}`;
 
-function specSheet(brief: ListingBrief): string {
+export function specSheet(brief: ListingBrief): string {
   const lines = [
+    brief.mlsNo ? `MLS number: ${brief.mlsNo}` : null,
     `Address: ${brief.address}, ${brief.city}`,
     `List price: $${brief.price.toLocaleString("en-CA")}`,
     `Beds: ${brief.beds}`,
     `Baths: ${brief.baths}`,
-    brief.interiorSqft ? `Living area: ${brief.interiorSqft} sqft` : null,
+    brief.interiorSqft ? `Living area: ${brief.interiorSqft.toLocaleString("en-CA")} sqft` : null,
+    brief.lotSqft ? `Lot size: ${brief.lotSqft.toLocaleString("en-CA")} sqft` : null,
     `Property type: ${brief.propertyType}`,
     brief.yearBuilt ? `Year built: ${brief.yearBuilt}` : null,
     `Days on market: ${brief.daysOnMarket}`,
