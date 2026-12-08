@@ -86,11 +86,21 @@ export function AgentTopBar({
             <p className="font-jakarta text-base sm:text-lg font-bold text-lum-text-primary leading-tight">
               {brand.displayName}
             </p>
-            {brand.brokerage && (
-              <p className="text-xs text-lum-text-muted leading-tight mt-0.5">
-                {brand.brokerage}
-              </p>
-            )}
+            <div className="flex items-center gap-2 mt-0.5">
+              {(brand.brokerageLogoUrl || brand.logoUrl) && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={brand.brokerageLogoUrl || brand.logoUrl || ""}
+                  alt={brand.brokerage || "Brokerage logo"}
+                  className="h-4 max-w-[80px] object-contain opacity-85"
+                />
+              )}
+              {brand.brokerage && (
+                <p className="text-xs text-lum-text-muted leading-tight">
+                  {brand.brokerage}
+                </p>
+              )}
+            </div>
           </div>
         </div>
 

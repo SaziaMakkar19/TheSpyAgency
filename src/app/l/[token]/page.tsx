@@ -3,10 +3,9 @@ import { notFound } from "next/navigation";
 import { resolveLandingLink } from "@/lib/landing/links";
 import { lookupListing, type ListingBrief } from "@/lib/bridge/client";
 import { resolveParticipantBrand, type ParticipantBrand, DEFAULT_ACCENT } from "@/lib/render/participant";
-import { BookingForm } from "@/components/landing/booking-form";
-import { ListingChat } from "@/components/landing/listing-chat";
 import { AgentTopBar } from "@/components/landing/agent-top-bar";
 import { HeroCarousel } from "@/components/landing/hero-carousel";
+import { TourBottomSection } from "@/components/landing/tour-bottom-section";
 
 export const dynamic = "force-dynamic";
 
@@ -52,15 +51,6 @@ function SpecChip({ children }: { children: React.ReactNode }) {
       {children}
     </span>
   );
-}
-
-function initialsOf(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0].toUpperCase())
-    .join("");
 }
 
 function PageShell({
@@ -145,89 +135,21 @@ function PageShell({
           </section>
         )}
 
-        {/* 1. Bottom Buyer's Agent Branding + Inline Booking Form */}
-        <section className="grid md:grid-cols-2 gap-6 items-start">
-          <div className="rounded-xl border border-lum-border-glass bg-lum-surface/40 p-5 space-y-4">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-lum-text-muted">
-              For more information
-            </p>
-            <div className="flex items-center gap-4">
-              {brand.headshotUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={brand.headshotUrl}
-                  alt={brand.displayName}
-                  className="w-16 h-16 rounded-full object-cover border-2 shrink-0"
-                  style={{ borderColor: accent }}
-                />
-              ) : (
-                <div
-                  className="w-16 h-16 rounded-full flex items-center justify-center font-jakarta font-extrabold text-xl text-lum-void shrink-0"
-                  style={{ backgroundColor: accent }}
-                >
-                  {initialsOf(brand.displayName)}
-                </div>
-              )}
-              <div>
-                <p className="font-jakarta text-lg font-bold text-lum-text-primary">{brand.displayName}</p>
-                {brand.brokerage && <p className="text-sm text-lum-text-muted">{brand.brokerage}</p>}
-              </div>
-            </div>
-            <div className="space-y-1 text-sm">
-              {brand.phone && (
-                <p>
-                  <a href={`tel:${brand.phone}`} className="font-semibold" style={{ color: accent }}>
-                    {brand.phone}
-                  </a>
-                </p>
-              )}
-              {brand.email && (
-                <p>
-                  <a href={`mailto:${brand.email}`} className="font-semibold" style={{ color: accent }}>
-                    {brand.email}
-                  </a>
-                </p>
-              )}
-              {brand.whatsapp && (
-                <p>
-                  <a
-                    href={`https://wa.me/${brand.whatsapp.replace(/\D/g, "")}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-semibold flex items-center gap-1.5"
-                    style={{ color: "#25D366" }}
-                  >
-                    WhatsApp: {brand.whatsapp}
-                  </a>
-                </p>
-              )}
-            </div>
-          </div>
+        {/* Bottom Section: Agent Contact Info, Booking Form & Auto-Expanding Property Chatbot */}
+        <TourBottomSection
+          brief={brief}
+          brand={brand}
+          token={token}
+          agentFirstName={firstName}
+          accent={accent}
+        />
 
-          <div>
-            {brief ? (
-              <BookingForm token={token} agentFirstName={firstName} accent={accent} />
-            ) : (
-              <div className="rounded-xl border border-lum-border-glass bg-lum-surface/40 p-5 text-sm text-lum-text-muted flex items-center">
-                Booking opens as soon as the listing feed is reachable — please
-                check back shortly or contact {firstName} directly.
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* 2. Grounded Listing Chatbot (full-width stacked cleanly below) */}
-        <section>
-          <ListingChat token={token} agentFirstName={firstName} accent={accent} />
-        </section>
-
-        {/* 3. Powered by: THE SPY AGENCY footer (below the AI chatbot box) */}
+        {/* Compliance & Powered by footer */}
         <footer className="pt-4 pb-8 border-t border-lum-border-glass text-[11px] text-lum-text-muted space-y-2">
           {brief && (
             <p>
-              Listing data: Greater Vancouver REALTORS® MLS® feed · MLS® {brief.mlsNo}
-              {brief.brokerage ? ` · Courtesy of ${brief.brokerage}` : ""}.
-              Information believed reliable but not guaranteed.
+              Listing data: Greater Vancouver REALTORS® MLS® feed · {brief.mlsNo}
+              {brief.brokerage ? ` · Courtesy of ${brief.brokerage}` : ""}. Information believed reliable but not guaranteed.
             </p>
           )}
           <p>Presented by {brand.displayName}.</p>
@@ -267,6 +189,7 @@ export default async function LandingPage({
       whatsapp: null,
       headshotUrl: null,
       logoUrl: null,
+      brokerageLogoUrl: null,
       accentColor: DEFAULT_ACCENT,
     };
 

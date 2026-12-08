@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { Metadata } from "next";
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
@@ -15,9 +16,9 @@ import { isAdminEmail } from "@/lib/admin";
 import { getLeadEmailEnabled } from "@/lib/site-settings";
 
 export const metadata: Metadata = {
-  title: "Leads Inbox — Head Quarters | The Spy Agency",
+  title: "Inbox — Head Quarters | The Spy Agency",
   description:
-    "Showing requests from your co-branded landing pages, attributed to you and delivered on the wire.",
+    "Showing requests from your co-branded landing pages, attributed to you via your social media links.",
 };
 
 export const dynamic = "force-dynamic";
@@ -40,7 +41,7 @@ function Shell({
               The Spy Agency / Head Quarters
             </p>
             <h1 className="font-jakarta text-3xl sm:text-4xl font-extrabold tracking-tight text-lum-text-primary">
-              Leads Inbox
+              Inbox
             </h1>
           </div>
           {action}
@@ -60,12 +61,11 @@ function LeadsTable({ leads }: { leads: Lead[] }) {
           <thead>
             <tr className="text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-lum-text-muted border-b border-lum-border-glass">
               <th className="px-4 py-3">Visitor</th>
-              {/* Email/Note/Received hide on mobile so the actions column stays
+              {/* Email/Received hide on mobile so the actions column stays
                   reachable without horizontal scroll. */}
               <th className="px-4 py-3 hidden md:table-cell">Email</th>
               <th className="px-4 py-3">Requested</th>
               <th className="px-4 py-3">Listing</th>
-              <th className="px-4 py-3 hidden md:table-cell">Note</th>
               <th className="px-4 py-3 hidden md:table-cell">Received</th>
               <th className="px-2 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.12em] text-lum-text-muted">
                 Actions
@@ -73,64 +73,72 @@ function LeadsTable({ leads }: { leads: Lead[] }) {
             </tr>
           </thead>
           <tbody>
-            {leads.map((lead) => (
-              <tr
-                key={lead.id}
-                className="border-b border-lum-border-glass/50 last:border-0 hover:bg-lum-surface/40 transition-colors"
-              >
-                <td className="px-4 py-3 font-semibold text-lum-text-primary">
-                  {lead.visitorName}
-                </td>
-                <td className="px-4 py-3 whitespace-nowrap hidden md:table-cell">
-                  <a
-                    href={`mailto:${lead.visitorEmail}`}
-                    className="text-lum-primary-bright hover:underline"
+            {leads.map((lead) => {
+              const hasNote = Boolean(lead.note && lead.note.trim());
+              return (
+                <Fragment key={lead.id}>
+                  <tr
+                    className={`hover:bg-lum-surface/40 transition-colors ${
+                      hasNote
+                        ? "border-0"
+                        : "border-b border-lum-border-glass/50 last:border-0"
+                    }`}
                   >
-                    {lead.visitorEmail}
-                  </a>
-                </td>
-                <td className="px-4 py-3 whitespace-nowrap text-lum-on-surface-variant">
-                  {formatLocal(lead.requestedAt)}
-                </td>
-                <td className="px-4 py-3 whitespace-nowrap text-lum-text-primary">
-                  {lead.linkToken ? (
-                    <a
-                      href={`/l/${lead.linkToken}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="hover:text-lum-primary-bright"
-                      title="Open the landing page that captured this lead"
-                    >
-                      MLS® #{lead.listingNo}
-                    </a>
-                  ) : (
-                    <>MLS® #{lead.listingNo}</>
+                    <td className="px-4 py-3 font-semibold text-lum-text-primary">
+                      {lead.visitorName}
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap hidden md:table-cell">
+                      <a
+                        href={`mailto:${lead.visitorEmail}`}
+                        className="text-lum-primary-bright hover:underline"
+                      >
+                        {lead.visitorEmail}
+                      </a>
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap text-lum-on-surface-variant">
+                      {formatLocal(lead.requestedAt)}
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap text-lum-text-primary">
+                      {lead.linkToken ? (
+                        <a
+                          href={`/l/${lead.linkToken}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="hover:text-lum-primary-bright"
+                          title="Open the landing page that captured this lead"
+                        >
+                          MLS® {lead.listingNo}
+                        </a>
+                      ) : (
+                        <>MLS® {lead.listingNo}</>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap text-lum-on-surface-variant hidden md:table-cell">
+                      {formatLocal(lead.receivedAt)}
+                    </td>
+                    <td className="px-2 py-1">
+                      <LeadRowActions
+                        leadId={lead.id}
+                        replyHref={buildReplyHref(lead)}
+                        forwardHref={buildForwardHref(lead)}
+                      />
+                    </td>
+                  </tr>
+                  {hasNote && (
+                    <tr className="border-b border-lum-border-glass/50 last:border-0 bg-lum-surface/30">
+                      <td colSpan={6} className="px-4 py-2.5 text-xs text-lum-text-muted">
+                        <span className="font-semibold text-lum-text-primary mr-1.5">
+                          Note:
+                        </span>
+                        <span className="text-lum-on-surface-variant leading-relaxed">
+                          {lead.note}
+                        </span>
+                      </td>
+                    </tr>
                   )}
-                </td>
-                <td className="px-4 py-3 max-w-[280px] hidden md:table-cell">
-                  {lead.note ? (
-                    <span
-                      className="block line-clamp-2 break-words text-lum-text-muted"
-                      title={lead.note}
-                    >
-                      {lead.note}
-                    </span>
-                  ) : (
-                    <span className="text-lum-text-muted/60">—</span>
-                  )}
-                </td>
-                <td className="px-4 py-3 whitespace-nowrap text-lum-on-surface-variant hidden md:table-cell">
-                  {formatLocal(lead.receivedAt)}
-                </td>
-                <td className="px-2 py-1">
-                  <LeadRowActions
-                    leadId={lead.id}
-                    replyHref={buildReplyHref(lead)}
-                    forwardHref={buildForwardHref(lead)}
-                  />
-                </td>
-              </tr>
-            ))}
+                </Fragment>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -186,8 +194,7 @@ export default async function LeadsPage() {
     >
       <p className="max-w-2xl text-sm text-lum-text-muted -mt-4 mb-8">
         Showing requests from your co-branded landing pages, attributed to you
-        via your link — never to the listing brokerage. Email alerts are
-        fire-and-forget — this inbox is the source of truth.
+        via your social media links.
       </p>
 
       {loadError && (

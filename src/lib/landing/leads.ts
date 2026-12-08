@@ -113,7 +113,7 @@ function firstName(fullName: string): string {
 export function buildReplyHref(lead: Lead): string {
   const when = formatLocal(lead.requestedAt);
   const noteBlock = lead.note ? `\n\nTheir note: "${lead.note}"` : "";
-  const body = `Hi ${firstName(lead.visitorName)},\n\nThanks for your showing request for MLS® #${lead.listingNo} — you asked for ${when}.${noteBlock}\n\n\n—\nThe Spy Agency · leads inbox`;
+  const body = `Hi ${firstName(lead.visitorName)},\n\nThanks for your showing request for MLS® ${lead.listingNo} — you asked for ${when}.${noteBlock}\n\n\n—\nThe Spy Agency · leads inbox`;
   return mailto(lead.visitorEmail, `Re: Showing request — ${lead.listingNo}`, body);
 }
 
@@ -124,7 +124,7 @@ export function buildForwardHref(lead: Lead): string {
     ? `\nCaptured via: ${SITE_ORIGIN}/l/${lead.linkToken}`
     : "";
   const body = capBody(
-    `— Forwarded showing request · The Spy Agency —\n\nVisitor: ${lead.visitorName} <${lead.visitorEmail}>\nListing: MLS® #${lead.listingNo}\nRequested: ${when}\nNote: ${lead.note ? `"${lead.note}"` : "—"}${urlLine}`
+    `— Forwarded showing request · The Spy Agency —\n\nVisitor: ${lead.visitorName} <${lead.visitorEmail}>\nListing: MLS® ${lead.listingNo}\nRequested: ${when}\nNote: ${lead.note ? `"${lead.note}"` : "—"}${urlLine}`
   );
   return mailto("", `Fwd: Showing request — ${lead.listingNo}`, body);
 }

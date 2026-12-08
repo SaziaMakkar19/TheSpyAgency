@@ -25,6 +25,8 @@ export interface ParticipantBrand {
   headshotUrl: string | null;
   /** Brokerage/personal logo URL — null until uploaded. */
   logoUrl: string | null;
+  /** Brokerage logo URL — null until uploaded or onboarded. */
+  brokerageLogoUrl?: string | null;
   /** Brand accent color (hex). Brand kits are a paid-tier feature; the
    *  default spy-gold applies until onboarding/branding sets one. */
   accentColor: string;
@@ -70,6 +72,7 @@ export async function resolveParticipantBrand(userId: string): Promise<Participa
     whatsapp: (p.whatsapp as string) ?? null,  // onboarding
     headshotUrl: (p.headshot_url as string) ?? null,  // onboarding
     logoUrl: (p.logo_url as string) ?? null,      // onboarding
+    brokerageLogoUrl: (p.brokerage_logo_url as string) ?? (p.logo_url as string) ?? null,  // onboarding
     accentColor: (p.accent_color as string) || DEFAULT_ACCENT,
   };
 }

@@ -8,22 +8,36 @@ interface Message {
 }
 
 const SUGGESTED_QUESTIONS = [
-  "What is the square footage?",
-  "When was the property built?",
-  "How many beds and baths?",
-  "What are the days on market?",
+  "What schools serve this address?",
+  "What parks are nearby?",
+  "How far is the closest transit stop?",
+  "How much is the property tax?",
 ];
 
 export function ListingChat({
   token,
   agentFirstName,
   accent,
+  isOpen: controlledIsOpen,
+  onToggleOpen,
 }: {
   token: string;
   agentFirstName: string;
   accent: string;
+  isOpen?: boolean;
+  onToggleOpen?: (open: boolean) => void;
 }) {
-  const [isOpen, setIsOpen] = useState(false);
+  const [internalIsOpen, setInternalIsOpen] = useState(false);
+  const isOpen = controlledIsOpen !== undefined ? controlledIsOpen : internalIsOpen;
+
+  const toggleOpen = () => {
+    if (onToggleOpen) {
+      onToggleOpen(!isOpen);
+    } else {
+      setInternalIsOpen(!isOpen);
+    }
+  };
+
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -90,7 +104,7 @@ export function ListingChat({
       {/* Header bar / toggle */}
       <button
         type="button"
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={toggleOpen}
         className="w-full p-4 flex items-center justify-between text-left hover:bg-lum-surface/60 transition-colors focus:outline-none"
         aria-expanded={isOpen}
       >
@@ -125,7 +139,7 @@ export function ListingChat({
           <div>
             <div className="flex items-center gap-2">
               <span className="font-jakarta text-sm font-bold text-lum-text-primary">
-                Interrogate this listing
+                Property Chatbot
               </span>
               <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold tracking-wider uppercase bg-lum-surface-high border border-lum-border-glass text-lum-text-muted">
                 Intel AI
@@ -148,7 +162,7 @@ export function ListingChat({
               backgroundColor: `${accent}10`,
             }}
           >
-            {isOpen ? "Collapse" : "Interrogate"}
+            {isOpen ? "Collapse" : "Chat"}
           </span>
           <svg
             className={`w-5 h-5 text-lum-text-muted transition-transform duration-200 ${
@@ -173,7 +187,7 @@ export function ListingChat({
             {messages.length === 0 ? (
               <div className="space-y-3 text-center py-3">
                 <p className="text-xs text-lum-text-muted">
-                  Intelligence dossier ready. Tap a prompt below or ask your own question:
+                  Tap a prompt below or ask your own question:
                 </p>
                 <div className="flex flex-wrap gap-1.5 justify-center">
                   {SUGGESTED_QUESTIONS.map((q) => (
@@ -269,11 +283,11 @@ export function ListingChat({
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask about this listing…"
+              placeholder="Ask Property Chatbot about this listing…"
               maxLength={500}
               disabled={isLoading}
               className="flex-1 rounded-lg bg-lum-surface/60 border border-lum-border-glass px-3 py-2 text-xs sm:text-sm text-lum-text-primary placeholder:text-lum-text-muted focus:outline-none focus:border-lum-primary"
-              aria-label="Ask a question about this listing"
+              aria-label="Ask Property Chatbot about this listing"
             />
             <button
               type="submit"
