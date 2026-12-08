@@ -100,15 +100,15 @@ export function ListingChat({
   };
 
   return (
-    <div className="rounded-xl border border-lum-border-glass bg-lum-surface/40 overflow-hidden transition-all duration-200">
+    <div className="rounded-xl border border-lum-border-glass bg-lum-surface/40 overflow-hidden transition-all duration-200 w-full">
       {/* Header bar / toggle */}
       <button
         type="button"
         onClick={toggleOpen}
-        className="w-full p-4 flex items-center justify-between text-left hover:bg-lum-surface/60 transition-colors focus:outline-none"
+        className="w-full p-4 flex items-center justify-between text-left hover:bg-lum-surface/60 transition-colors focus:outline-none gap-2"
         aria-expanded={isOpen}
       >
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <div
             className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border"
             style={{
@@ -136,16 +136,16 @@ export function ListingChat({
               <circle cx="12" cy="12" r="3" />
             </svg>
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="font-jakarta text-sm font-bold text-lum-text-primary">
+              <span className="font-jakarta text-sm font-bold text-lum-text-primary truncate">
                 Property Chatbot
               </span>
-              <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold tracking-wider uppercase bg-lum-surface-high border border-lum-border-glass text-lum-text-muted">
+              <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold tracking-wider uppercase bg-lum-surface-high border border-lum-border-glass text-lum-text-muted shrink-0">
                 Intel AI
               </span>
             </div>
-            <p className="text-xs text-lum-text-muted">
+            <p className="text-xs text-lum-text-muted truncate">
               {isOpen
                 ? "Answers strictly grounded in verified MLS data"
                 : "Ask about specs, square footage, and verified facts"}
@@ -153,7 +153,7 @@ export function ListingChat({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <span
             className="text-xs font-semibold px-2 py-1 rounded border hidden sm:inline-block"
             style={{
@@ -181,7 +181,7 @@ export function ListingChat({
 
       {/* Expanded chat panel */}
       {isOpen && (
-        <div className="border-t border-lum-border-glass flex flex-col">
+        <div className="border-t border-lum-border-glass flex flex-col w-full">
           {/* Messages scroll area */}
           <div className="p-4 max-h-72 sm:max-h-80 overflow-y-auto space-y-3">
             {messages.length === 0 ? (
@@ -196,7 +196,7 @@ export function ListingChat({
                       type="button"
                       onClick={() => sendQuestion(q)}
                       disabled={isLoading}
-                      className="px-2.5 py-1 rounded-lg text-xs font-medium bg-lum-surface/80 border border-lum-border-glass text-lum-text-primary hover:border-lum-primary transition-colors disabled:opacity-50 text-left"
+                      className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-lum-surface/80 border border-lum-border-glass text-lum-text-primary hover:border-lum-primary transition-colors disabled:opacity-50 text-left leading-snug"
                     >
                       {q}
                     </button>
@@ -210,7 +210,7 @@ export function ListingChat({
                   className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
                 >
                   {m.role === "user" ? (
-                    <div className="max-w-[85%] rounded-xl rounded-br-none bg-lum-surface-high border border-lum-border-glass px-3.5 py-2 text-xs sm:text-sm text-lum-text-primary">
+                    <div className="max-w-[85%] rounded-xl rounded-br-none bg-lum-surface-high border border-lum-border-glass px-3.5 py-2 text-xs sm:text-sm text-lum-text-primary break-words">
                       {m.content}
                     </div>
                   ) : (
@@ -227,7 +227,7 @@ export function ListingChat({
                       >
                         <span>{agentFirstName} · Intel</span>
                       </div>
-                      <p className="whitespace-pre-wrap leading-relaxed">{m.content}</p>
+                      <p className="whitespace-pre-wrap break-words leading-relaxed">{m.content}</p>
                     </div>
                   )}
                 </div>
@@ -286,7 +286,7 @@ export function ListingChat({
               placeholder="Ask Property Chatbot about this listing…"
               maxLength={500}
               disabled={isLoading}
-              className="flex-1 rounded-lg bg-lum-surface/60 border border-lum-border-glass px-3 py-2 text-xs sm:text-sm text-lum-text-primary placeholder:text-lum-text-muted focus:outline-none focus:border-lum-primary"
+              className="min-w-0 flex-1 rounded-lg bg-lum-surface/60 border border-lum-border-glass px-3 py-2 text-xs sm:text-sm text-lum-text-primary placeholder:text-lum-text-muted focus:outline-none focus:border-lum-primary"
               aria-label="Ask Property Chatbot about this listing"
             />
             <button
