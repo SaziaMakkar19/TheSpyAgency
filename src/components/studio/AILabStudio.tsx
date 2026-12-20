@@ -393,12 +393,6 @@ export function AILabStudio({ sourcePost }: AILabStudioProps) {
   };
 
   const { tier } = resolveTier(tierValue);
-  const listedBy = (() => {
-    const brokerage = live?.brokerage ?? post.brokerage;
-    const agent = live?.agentName ?? post.agentName;
-    if (!brokerage && !agent) return null;
-    return agent && brokerage !== agent ? `${brokerage} – ${agent}` : brokerage || agent;
-  })();
   const isActive = live?.status === "Active";
   const gradient = `linear-gradient(160deg, hsl(${post.gradientSeed} 45% 26%), hsl(${(post.gradientSeed + 30) % 360} 55% 14%) 45%, #0b0f17)`;
 
@@ -482,13 +476,6 @@ export function AILabStudio({ sourcePost }: AILabStudioProps) {
               >
                 ✓ MLS #{post.listingNo} ·{" "}
                 {isActive ? "Verified Active" : live.status} · {renderBadgeDate()}
-              </span>
-            )}
-
-            {/* §3.1 — "Listed by" credit chip replaces the old lock chip */}
-            {post.listingNo && listedBy && (
-              <span className="absolute top-3 left-3 px-2 py-1 rounded bg-black/50 backdrop-blur text-[10px] font-medium text-white/70">
-                Listed by: {listedBy}
               </span>
             )}
           </div>
