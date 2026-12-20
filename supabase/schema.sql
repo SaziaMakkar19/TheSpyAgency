@@ -60,6 +60,7 @@ create table if not exists public.posts (
   image_url    text,                             -- real render in Supabase Storage
   agent_name   text,                             -- directory attribution
   brokerage    text,
+  text_blocks  jsonb not null default '[]',       -- Session 6: AI Lab free-form text blocks (draft persistence + re-edit)
   is_pro_only  boolean not null default false,     -- prompt copy gated for Pro
   published    boolean not null default true,
   likes_count  integer not null default 0,

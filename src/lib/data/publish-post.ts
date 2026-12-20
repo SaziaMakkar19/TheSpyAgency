@@ -16,6 +16,7 @@
  */
 import { getSupabaseBrowser } from "@/lib/supabase/client";
 import { isMissingColumnError } from "./posts";
+import type { FreeTextBlock } from "@/lib/render/free-text";
 
 export interface GalleryPostInput {
   userId: string;
@@ -35,6 +36,8 @@ export interface GalleryPostInput {
   price?: number | null;
   address?: string | null;
   listingNo?: string | null;
+  /** Session 6 — free-form text blocks (AI Lab drafts persist for re-edit). */
+  textBlocks?: FreeTextBlock[];
 }
 
 export interface CreatedPost {
@@ -64,6 +67,8 @@ export async function createGalleryPost(
   if (input.price != null) row.price = input.price;
   if (input.address) row.address = input.address;
   if (input.listingNo) row.listing_no = input.listingNo;
+  // Session 6 — blocks ride the row so a draft survives reload and re-edit.
+  if (input.textBlocks?.length) row.text_blocks = input.textBlocks;
 
   let { data, error } = await supabase
     .from("posts")
@@ -81,6 +86,14 @@ export async function createGalleryPost(
     const legacy = { ...row };
     delete legacy.is_published;
     delete legacy.purpose;
+    ({ data, error } = await supabase.from("posts").insert(legacy).select("id").single());
+  }
+
+  // Session 6 SQL not run yet — retry without text_blocks; the render
+  // itself already carried the blocks, only re-edit persistence is lost.
+  if (error && isMissingColumnError(error, "text_blocks")) {
+    const legacy = { ...row };
+    delete legacy.text_blocks;
     ({ data, error } = await supabase.from("posts").insert(legacy).select("id").single());
   }
 

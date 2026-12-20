@@ -69,7 +69,7 @@ export function StudioModeSwitch({ sourcePost }: { sourcePost?: Post | null }) {
         ))}
       </div>
 
-      {tab === "ai-lab" && <AILabStudio />}
+      {tab === "ai-lab" && <AILabStudio sourcePost={sourcePost} />}
       {tab === "composer" && <ComposerStudio />}
       {tab === "remix" && <RemixStudio sourcePost={sourcePost} />}
     </div>

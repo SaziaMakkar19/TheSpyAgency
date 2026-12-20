@@ -55,6 +55,7 @@ function mapRow(row: any): Post {
     isPublished: row.is_published ?? row.published ?? true,
     purpose: row.purpose ?? "social_post",
     moderatedAt: row.moderated_at ?? null,
+    textBlocks: row.text_blocks ?? undefined,
   };
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */

@@ -7,13 +7,15 @@ import { createGalleryPost, queuePublishJob } from "@/lib/data/publish-post";
 import { getSupabaseBrowser } from "@/lib/supabase/client";
 import {
   DEFAULT_SLOT_TEMPLATE,
-  initSlotValues,
   renderBadgeDate,
-  slotPositionStyle,
-  slotPreviewCss,
+  SLOT_COLORS,
   type DesignMdResult,
-  type TextSlotValue,
+  type TextSlotStyle,
 } from "@/lib/render/text-slots";
+import {
+  newTextBlock,
+  type FreeTextBlock,
+} from "@/lib/render/free-text";
 import { DEFAULT_TIER_VALUE, resolveTier } from "@/lib/generation/tiers";
 import { templateIdForAspect } from "@/lib/render/templates";
 import {
@@ -31,7 +33,7 @@ import {
   imageFileToDataUrl,
   type ContextFile,
 } from "./ContextFolder";
-import { TextSlotEditor } from "./TextSlotEditor";
+import { FreeTextBlocksLayer, FreeTextInspector } from "./FreeTextEditor";
 import { ExportSuccessCard } from "./ExportSuccessCard";
 
 interface AILabStudioProps {
@@ -57,7 +59,7 @@ const POSTER_PRESET = "Lifestyle Poster";
  * AILabStudio — Tab 1 "AI Lab" (DESIGN §3 + addendum §2/§3/§5/§7.3).
  *
  * §2  Upload-to-canvas: an image uploaded via the Context Folder becomes the
- *     canvas background full-bleed (object-cover) with the text slots
+ *     canvas background full-bleed (object-cover) with the text blocks
  *     overlaid — the live WYSIWYG preview. The gradient is the empty state.
  * §3  Generate Prompt is image-to-image: the current canvas base + prompt +
  *     Style Preset (+ DESIGN.md guidelines) → /api/render/ai-generate; the
@@ -104,15 +106,18 @@ export function AILabStudio({ sourcePost }: AILabStudioProps) {
   const [suggesting, setSuggesting] = useState(false);
   const [lastGeneratedModel, setLastGeneratedModel] = useState<string | null>(null);
 
-  // ── Text overlay zones (§3.4) — seeded from the dossier's own data ──
-  const [slotValues, setSlotValues] = useState<Record<string, TextSlotValue>>(() => {
-    const initial = initSlotValues(DEFAULT_SLOT_TEMPLATE);
-    if (post.title) initial.headline.content = post.title;
-    if (post.price) initial.subline.content = post.price;
-    if (post.brokerage) initial.kicker.content = post.brokerage;
-    return initial;
+  // ── Session 6 — free-form text blocks (HANDOFF-2026-12-05 §6). Replaces
+  // the named-slot model on this path: draggable anywhere, rotatable, font
+  // pick from the OFL registry, satori-safe effects only. Blocks persist on
+  // the exported Post row so drafts survive reload and re-edit. ──
+  const [blocks, setBlocks] = useState<FreeTextBlock[]>(() => {
+    if (post.textBlocks?.length) return post.textBlocks;
+    // Seed one block from the dossier title, where there is one — the
+    // free-form editor starts empty otherwise ("Add text block").
+    return post.title ? [newTextBlock(crypto.randomUUID(), post.title)] : [];
   });
-  const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
+  const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
 
   // ── §5 — export pipeline ──
   const [exporting, setExporting] = useState(false);
@@ -186,17 +191,34 @@ export function AILabStudio({ sourcePost }: AILabStudioProps) {
     setCanvasBase(null);
   };
 
+  // DESIGN.md slot blocks → free text blocks, one per named zone (upserted
+  // by a deterministic id so re-applying the file updates, not duplicates).
   const applyDesignMd = (result: DesignMdResult) => {
     setDesignWarnings(result.warnings);
-    setSlotValues((current) => {
-      const next = { ...current };
-      for (const [id, patch] of Object.entries(result.slots)) {
-        const cur = next[id];
-        if (!cur) continue;
-        next[id] = {
-          content: patch.content ?? cur.content,
-          style: { ...cur.style, ...(patch.style ?? {}) },
+    setBlocks((current) => {
+      const next = [...current];
+      for (const [slotId, patch] of Object.entries(result.slots)) {
+        const def = DEFAULT_SLOT_TEMPLATE.slots.find((s) => s.id === slotId);
+        const content = patch.content?.trim();
+        if (!def || !content) continue;
+        const id = `design-md-${slotId}`;
+        const idx = next.findIndex((b) => b.id === id);
+        const style = (patch.style ?? {}) as Partial<TextSlotStyle>;
+        const mapped: FreeTextBlock = {
+          ...(idx >= 0 ? next[idx] : newTextBlock(id, content)),
+          content: content.slice(0, 120),
+          x: def.anchor.x,
+          y: def.anchor.y,
+          fontSize:
+            style.size === "sm" ? 21 : style.size === "lg" ? 42 : 29,
+          color: SLOT_COLORS[style.color ?? "white"]?.value.startsWith("#")
+            ? SLOT_COLORS[style.color ?? "white"].value
+            : "#ffffff",
+          weight: style.weight === "regular" ? 400 : style.weight === "bold" ? 700 : 800,
+          align: style.align === "left" || style.align === "right" ? style.align : "center",
         };
+        if (idx >= 0) next[idx] = mapped;
+        else next.push(mapped);
       }
       return next;
     });
@@ -291,7 +313,7 @@ export function AILabStudio({ sourcePost }: AILabStudioProps) {
       if (!user) throw new Error("Sign in to export your post.");
 
       // 1. Render & store — custom-base flatten (§2/§4): the canvas base +
-      // text slots, no listing claims; the "Custom upload" tag is the
+      // text blocks, no listing claims; the "Custom upload" tag is the
       // composer's header stand-in, not wanted on gallery renders.
       const res = await fetch("/api/render/compose", {
         method: "POST",
@@ -299,7 +321,7 @@ export function AILabStudio({ sourcePost }: AILabStudioProps) {
         body: JSON.stringify({
           photo: canvasBase.dataUrl,
           templateId: templateIdForAspect(aspect),
-          slots: slotValues,
+          textBlocks: blocks,
           noTag: true,
           postFolder: true,
         }),
@@ -309,7 +331,7 @@ export function AILabStudio({ sourcePost }: AILabStudioProps) {
 
       // 2. Create the Post — ai_model is the model that actually produced
       // the pixels; a plain upload flattened deterministically says so.
-      const headline = slotValues.headline?.content?.trim();
+      const headline = blocks[0]?.content?.trim().split("\n")[0];
       const { post: created, error: postError } = await createGalleryPost({
         userId: user.id,
         title: headline || "AI Lab render",
@@ -323,6 +345,7 @@ export function AILabStudio({ sourcePost }: AILabStudioProps) {
         agentName: live?.agentName ?? post.agentName ?? null,
         brokerage: live?.brokerage ?? post.brokerage ?? null,
         listingNo: post.listingNo ?? null,
+        textBlocks: blocks,
       });
       if (postError || !created) {
         throw new Error(`Render stored, but creating the Post failed: ${postError}`);
@@ -402,8 +425,9 @@ export function AILabStudio({ sourcePost }: AILabStudioProps) {
           </div>
 
           {/* §2 — uploaded/generated image IS the canvas; gradient is the
-              empty state. Text slots overlay either way (WYSIWYG). */}
+              empty state. Text blocks overlay either way (WYSIWYG). */}
           <div
+            ref={canvasRef}
             className="relative w-full overflow-hidden rounded-lg border border-lum-border-glass"
             style={{
               aspectRatio: aspect.replace(":", "/"),
@@ -436,29 +460,18 @@ export function AILabStudio({ sourcePost }: AILabStudioProps) {
               </>
             )}
 
-            {/* Text overlay zones (§3.4) — template positions + curated styles */}
-            {DEFAULT_SLOT_TEMPLATE.slots.map((slot) => {
-              const value = slotValues[slot.id];
-              if (!value?.content) return null;
-              const selected = slot.id === selectedSlot;
-              return (
-                <div
-                  key={slot.id}
-                  onClick={() => setSelectedSlot(selected ? null : slot.id)}
-                  className={`absolute cursor-pointer rounded px-1.5 py-0.5 ${
-                    selected ? "border-2 border-dashed border-lum-primary" : "border-2 border-transparent"
-                  }`}
-                  style={{ ...slotPositionStyle(slot.zone, slot.anchor.x, slot.anchor.y) }}
-                >
-                  <p
-                    className="font-jakarta break-words"
-                    style={slotPreviewCss(value.style)}
-                  >
-                    {value.content}
-                  </p>
-                </div>
-              );
-            })}
+            {/* Session 6 — free-form text blocks: draggable, rotatable,
+                styled in the inspector. The server export renders the same
+                model through satori (one render path). */}
+            <FreeTextBlocksLayer
+              blocks={blocks}
+              selectedId={selectedBlockId}
+              onSelect={setSelectedBlockId}
+              onMove={(id, x, y) =>
+                setBlocks((cur) => cur.map((b) => (b.id === id ? { ...b, x, y } : b)))
+              }
+              canvasRef={canvasRef}
+            />
 
             {/* §3.1 — live-listing badge, top-right of the image. Renders
                 ONLY for a verified Bridge listing; otherwise nothing. */}
@@ -502,19 +515,18 @@ export function AILabStudio({ sourcePost }: AILabStudioProps) {
           )}
 
           <p className="mt-3 text-[11px] text-lum-text-muted">
-            Click a text zone on the canvas — or in the editor below — to
-            style it. Slot positions are template-safe; the server clamps
-            them at render time so locked credits can never be covered.
+            Click a text block on the canvas to select it, drag it anywhere,
+            then style it in the editor below — the exported post renders
+            exactly what you see.
           </p>
         </div>
 
-        {/* §3.3 — the parametric tuner is replaced by the text-slot editor */}
-        <TextSlotEditor
-          template={DEFAULT_SLOT_TEMPLATE}
-          values={slotValues}
-          onChange={setSlotValues}
-          selectedSlot={selectedSlot}
-          onSelect={setSelectedSlot}
+        {/* Session 6 — the free-text block editor (replaces the slot tuner) */}
+        <FreeTextInspector
+          blocks={blocks}
+          onChange={setBlocks}
+          selectedId={selectedBlockId}
+          onSelect={setSelectedBlockId}
         />
       </div>
 
@@ -566,7 +578,7 @@ export function AILabStudio({ sourcePost }: AILabStudioProps) {
               )}
               <p className="text-[11px] text-lum-text-muted leading-relaxed">
                 The background is AI line-art generated from the motif on deep
-                navy — every word on the poster comes from the text slots
+                navy — every word on the poster comes from the text blocks
                 below, never baked into pixels.
               </p>
             </div>

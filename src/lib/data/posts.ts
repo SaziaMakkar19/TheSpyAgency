@@ -1,4 +1,5 @@
 import { getSupabaseBrowser, isSupabaseConfigured } from "@/lib/supabase/client";
+import type { FreeTextBlock } from "@/lib/render/free-text";
 
 /** True when a PostgREST error means "this column doesn't exist yet" — the
  *  addendum §1 SQL is the owner's manual step, so every write/read touching
@@ -48,6 +49,8 @@ export interface Post {
   purpose?: string;
   /** Moderation stamp (addendum §1) — set when an admin hid the post. */
   moderatedAt?: string | null;
+  /** Session 6 — free-form text blocks (AI Lab drafts persist for re-edit). */
+  textBlocks?: FreeTextBlock[];
 }
 
 export const GALLERY_TAGS = [
@@ -309,6 +312,7 @@ export async function getPosts(): Promise<Post[]> {
     isPublished: row.is_published ?? row.published ?? true,
     purpose: row.purpose ?? "social_post",
     moderatedAt: row.moderated_at ?? null,
+    textBlocks: row.text_blocks ?? undefined,
   }));
 }
 

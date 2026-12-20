@@ -29,6 +29,21 @@ const FONT_FILES: Array<[name: string, file: string, weight: RenderFont["weight"
   ["Inter", "inter-latin-400-normal.woff", 400],
   // Italic cut — the Poster template's feature bullets (DESIGN addendum §7.1).
   ["Inter", "inter-latin-400-italic.woff", 400, "italic"],
+  // Session 6 — the AI Lab free-text font registry (all OFL, latin subsets,
+  // <150KB each). Weights per family mirror the shipped files: families
+  // without a weight file are hidden for that font in the UI (never fake-bold).
+  ["Playfair Display", "playfair-display-latin-400-normal.woff", 400],
+  ["Playfair Display", "playfair-display-latin-700-normal.woff", 700],
+  ["Playfair Display", "playfair-display-latin-800-normal.woff", 800],
+  ["Montserrat", "montserrat-latin-400-normal.woff", 400],
+  ["Montserrat", "montserrat-latin-700-normal.woff", 700],
+  ["Montserrat", "montserrat-latin-800-normal.woff", 800],
+  ["Bebas Neue", "bebas-neue-latin-400-normal.woff", 400],
+  ["Oswald", "oswald-latin-400-normal.woff", 400],
+  ["Oswald", "oswald-latin-700-normal.woff", 700],
+  ["Lora", "lora-latin-400-normal.woff", 400],
+  ["Lora", "lora-latin-700-normal.woff", 700],
+  ["Great Vibes", "great-vibes-latin-400-normal.woff", 400],
 ];
 
 let cache: Promise<RenderFont[]> | null = null;

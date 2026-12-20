@@ -23,6 +23,9 @@
  *                                     // WebP as { imageDataUrl } — used for
  *                                     // canvas previews whose base is a data
  *                                     // URL (too long for a GET query string)
+ *   textBlocks?: FreeTextBlock[]      // Session 6 — AI Lab free-form text
+ *                                     // blocks (custom-base mode only);
+ *                                     // sanitized + clamped server-side
  *   poster?: {                        // Poster template mode (addendum §7.3) —
  *     headline: string,               // deterministic slots over an AI/flat
  *     bullets?: string[],             // background; LOCKED slots auto-fill from
@@ -58,6 +61,10 @@ import { renderParticipantOverlay, composePost } from "@/lib/render/participant-
 import { renderSlottedPost } from "@/lib/render/slot-layer";
 import { renderPoster } from "@/lib/render/poster-layer";
 import { POSTER_NAVY } from "@/lib/render/poster";
+import {
+  sanitizeTextBlocks,
+  renderFreeTextOverlay,
+} from "@/lib/render/free-text-layer";
 import {
   resolveParticipantBrand,
   DEFAULT_ACCENT,
@@ -252,6 +259,7 @@ async function renderCustomBase(opts: {
   photo: string;
   templateId?: string;
   slots?: Record<string, TextSlotValue> | null;
+  textBlocks?: ReturnType<typeof sanitizeTextBlocks>;
   brand?: ParticipantBrand | null;
   hook?: string | null;
   headline?: string | null;
@@ -266,6 +274,15 @@ async function renderCustomBase(opts: {
     opts.templateId,
   );
   let png = slotted.png;
+
+  // …Session 6: free-form text blocks (AI Lab path) over the same base…
+  if (opts.textBlocks?.length) {
+    const freeText = await renderFreeTextOverlay(opts.textBlocks, tpl.width, tpl.height);
+    png = await sharp(png)
+      .composite([{ input: freeText, top: 0, left: 0 }])
+      .png()
+      .toBuffer();
+  }
 
   // …then the participant copy block + brand strip over it, when given.
   if (opts.brand && opts.headline) {
@@ -425,11 +442,13 @@ export async function POST(req: NextRequest) {
         brand = resolved;
       }
       // Base-only flattens are allowed (AI Lab export of a text-less
-      // canvas); slots and the participant block are both optional.
+      // canvas); slots, free-text blocks and the participant block are all
+      // optional. Rows with empty text_blocks fall back to slot rendering.
       const rendered = await renderCustomBase({
         photo,
         templateId: body.templateId,
         slots,
+        textBlocks: sanitizeTextBlocks(body.textBlocks),
         brand,
         hook: body.hook,
         headline: headline || null,
