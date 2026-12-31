@@ -1,14 +1,22 @@
 /**
- * Transactional email via SMTP (nodemailer). Credentials come from env:
- *   SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM
- * When SMTP is not configured, sends are skipped (lead still recorded,
- * the API reports emailed:false and the UI copy handles it).
+ * Transactional email for the Tactical Market Brief, via Resend (HTTPS API).
+ * This replaces the old SMTP/nodemailer path — Resend is the only
+ * transactional mail provider (see AGENTS.md standing decisions).
+ *
+ * Credentials: RESEND_API_KEY (from env). When absent, sends are skipped
+ * (lead still recorded, the API reports emailed:false and the UI copy
+ * handles it) — same contract the SMTP version had.
+ *
+ * Both functions THROW on failure; callers in the market-brief route wrap
+ * them in try/catch and degrade to emailed:false.
  */
-import nodemailer from 'nodemailer';
+import { Resend } from 'resend';
 import type { ListingBrief } from '@/lib/bridge/client';
 
+const FROM = 'The Spy Agency <leads@thespyagency.com>';
+
 export function isEmailConfigured(): boolean {
-  return Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+  return Boolean(process.env.RESEND_API_KEY);
 }
 
 function escapeHtml(s: string): string {
@@ -26,18 +34,6 @@ export async function sendLeadAlertEmail(opts: {
   requesterName: string | null;
   requesterEmail: string;
 }): Promise<void> {
-  const port = Number(process.env.SMTP_PORT || 465);
-  const transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port,
-    secure: port === 465,
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
-    },
-  });
-
-  const from = process.env.MAIL_FROM || process.env.SMTP_USER;
   const agent = escapeHtml(opts.agentName || 'there');
   const requester = opts.requesterName
     ? escapeHtml(opts.requesterName)
@@ -47,9 +43,11 @@ export async function sendLeadAlertEmail(opts: {
   const address = escapeHtml(`${opts.brief.address}, ${opts.brief.city}`);
   const price = '$' + Math.round(opts.brief.price).toLocaleString('en-CA');
 
-  await transporter.sendMail({
-    from: `The Spy Agency <${from}>`,
+  const resend = new Resend(process.env.RESEND_API_KEY);
+  const { error } = await resend.emails.send({
+    from: FROM,
     to: opts.to,
+    replyTo: opts.requesterEmail,
     subject: `New buyer lead — someone requested info on your listing MLS #${opts.brief.mlsNo}`,
     text: `Hi ${opts.agentName || 'there'},\n\n${opts.requesterName || 'A prospective buyer'} (${opts.requesterEmail}) just used the Tactical Market Brief on thespyagency.com to research your listing at ${opts.brief.address}, ${opts.brief.city} (MLS #${mls}, listed at ${price}).\n\nTheir contact details are above — reach out while the intent is hot.\n\n— The Spy Agency\n`,
     html: `
@@ -73,6 +71,7 @@ export async function sendLeadAlertEmail(opts: {
         </div>
       </div>`,
   });
+  if (error) throw new Error(`lead alert email failed: ${error.message}`);
 }
 
 export async function sendBriefEmail(opts: {
@@ -81,25 +80,14 @@ export async function sendBriefEmail(opts: {
   brief: ListingBrief;
   pdf: Buffer;
 }): Promise<void> {
-  const port = Number(process.env.SMTP_PORT || 465);
-  const transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port,
-    secure: port === 465,
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
-    },
-  });
-
-  const from = process.env.MAIL_FROM || process.env.SMTP_USER;
   const name = escapeHtml(opts.agentName || 'there');
   const mls = escapeHtml(opts.brief.mlsNo);
   const address = escapeHtml(`${opts.brief.address}, ${opts.brief.city}`);
   const price = '$' + Math.round(opts.brief.price).toLocaleString('en-CA');
 
-  await transporter.sendMail({
-    from: `The Spy Agency <${from}>`,
+  const resend = new Resend(process.env.RESEND_API_KEY);
+  const { error } = await resend.emails.send({
+    from: FROM,
     to: opts.to,
     subject: `Your Tactical Market Brief — MLS #${opts.brief.mlsNo}`,
     text: `Hi ${opts.agentName || 'there'},\n\nYour Tactical Market Brief for ${address} (MLS #${mls}, listed at ${price}) is attached.\n\nReady to blanket this market with a co-op campaign? Start here: https://thespyagency.com/\n\n— The Spy Agency\n`,
@@ -129,4 +117,5 @@ export async function sendBriefEmail(opts: {
       },
     ],
   });
+  if (error) throw new Error(`brief email failed: ${error.message}`);
 }

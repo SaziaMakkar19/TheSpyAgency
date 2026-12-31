@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useInView } from 'react-intersection-observer';
-import { Text } from 'rizzui';
 
 import { cn } from '@/lib/utils/cn';
 import { Box, Flex } from '@/components/layout';
@@ -157,7 +156,7 @@ export const Footer = () => {
           align="center"
           className="gap-4 py-4 text-sm font-light sm:py-5 md:py-6 border-t sm:flex-row lg:py-8 text-[#E5E7EB]/80 border-gray-800 lg:text-base"
         >
-          <Text className="py-0.5">
+          <p className="py-0.5">
             &copy; {new Date().getFullYear()}{' '}
             <Link
               href="https://redq.io"
@@ -168,7 +167,7 @@ export const Footer = () => {
               The Spy Agency
             </Link>
             . All rights reserved.
-          </Text>
+          </p>
 
           <Flex
             justify="between"

@@ -3,6 +3,9 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  /* Theme native UI (scrollbars, form controls, canvas) with the user's
+     system preference; the dark overrides below follow prefers-color-scheme. */
+  color-scheme: light dark;
 }
 
 /* ── Luminous Real Estate AI tokens (merged from Stitch DESIGN.md) ──

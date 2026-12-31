@@ -5,7 +5,6 @@ import { Scratch } from '@/components/icons/scratch';
 import Image from 'next/image';
 import { participatingCompanies } from '@/data/landing-data';
 import Marquee from 'react-fast-marquee';
-import { Title } from 'rizzui';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { Box, Container, Section } from '@/components/layout/index';
 
@@ -18,12 +17,9 @@ export function ParticipatingCompanies() {
     >
       <Container className="max-w-[120rem] md:px-8 3xl:px-40 px-4">
         <Box className="mb-7 lg:mb-16">
-          <Title
-            as="h2"
-            className="text-center mb-0.5 text-custom-black text-xl md:text-2xl lg:leading-[1.4] lg:text-[32px] font-bold"
-          >
+          <h2 className="text-center mb-0.5 text-custom-black text-xl md:text-2xl lg:leading-[1.4] lg:text-[32px] font-bold">
             Active Co-Op Networks
-          </Title>
+          </h2>
           <Scratch className="lg:w-[370px] w-[264px] lg:mt-2 h-1.5 lg:h-2 mx-auto" />
         </Box>
         <Marquee

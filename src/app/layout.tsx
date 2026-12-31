@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Outfit, Inter, Space_Grotesk, Plus_Jakarta_Sans } from "next/font/google";
 
@@ -30,6 +30,10 @@ export const metadata: Metadata = {
   title: "The Spy Agency — Viral Social Media Campaigns For Realtors",
   description:
     "A coordinated media network that blankets your local market. AI-generated listing campaigns co-published by your entire office.",
+};
+
+export const viewport: Viewport = {
+  colorScheme: "light dark",
 };
 
 export default function RootLayout({

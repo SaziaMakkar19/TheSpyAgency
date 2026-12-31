@@ -165,9 +165,7 @@ export function AILabStudio({ sourcePost }: AILabStudioProps) {
   // videos/PDFs never become the base.
   const handleFilesChange = (files: ContextFile[]) => {
     setContextFiles(files);
-    const newest = [...files]
-      .reverse()
-      .find((f) => f.kind === "image");
+    const newest = files.findLast((f) => f.kind === "image");
     if (!newest) {
       if (canvasBase?.source === "upload") setCanvasBase(null);
       baseFileIdRef.current = null;
