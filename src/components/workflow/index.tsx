@@ -70,7 +70,7 @@ function Card(props: {
       <Box className="rounded-2xl lg:rounded-3xl relative z-10 bg-[var(--color)] mb-4 lg:mb-12 w-[50px] h-[50px] lg:w-20 lg:h-20 shadow-[0_4px_80px_var(--shadow-color)]">
         <Icon className="w-full h-auto" />
       </Box>
-      <p className="lg:text-2xl md:text-xl lg:leading-[38px] font-semibold mb-2 md:mb-3 lg:mb-4 text-custom-black">
+      <p className="lg:text-2xl md:text-xl lg:leading-[38px] font-semibold mb-2 md:mb-3 lg:mb-4 text-slate-900">
         {props.title}
       </p>
       <p className="text-[#475569] text-center max-w-[30ch] lg:max-w-[28ch] md:text-base text-sm">
