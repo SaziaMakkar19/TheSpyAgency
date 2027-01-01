@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { getSupabaseBrowser } from "@/lib/supabase/client";
 
 /**
@@ -10,11 +10,37 @@ import { getSupabaseBrowser } from "@/lib/supabase/client";
  * runs on the profile page.
  * `next` is a same-origin path (validated by the login page) that the
  * auth callback returns the agent to after the magic link is clicked.
+ *
+ * Expired/used links: Supabase redirects back here as
+ *   /login?error=auth_callback_failed#error=access_denied&error_code=otp_expired…
+ * The hash never reaches the server, so the check below runs on mount
+ * in the client; once shown, the error params are stripped from the URL
+ * (preserving `next`).
  */
 export function LoginForm({ next }: { next?: string }) {
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [message, setMessage] = useState("");
+  const [linkError, setLinkError] = useState(false);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const queryFailed = url.searchParams.get("error") === "auth_callback_failed";
+    // The fragment is only parseable client-side: #error=…&error_code=otp_expired
+    const hash = new URLSearchParams(url.hash.replace(/^#/, ""));
+    const hashFailed =
+      hash.get("error_code") === "otp_expired" ||
+      hash.get("error") === "access_denied" ||
+      (hash.get("error_description") ?? "").includes("invalid or has expired");
+    if (!queryFailed && !hashFailed) return;
+
+    setLinkError(true);
+    // Strip the error from the address bar (keep `next`), so a refresh
+    // or share doesn't re-trigger the alert.
+    url.searchParams.delete("error");
+    url.hash = "";
+    window.history.replaceState(null, "", url.toString());
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -67,6 +93,13 @@ export function LoginForm({ next }: { next?: string }) {
 
   return (
     <form onSubmit={handleSubmit} className="glass-card p-8 space-y-5">
+      {linkError && (
+        <p className="rounded-lg bg-lum-error/15 px-3 py-2.5 text-xs leading-relaxed text-lum-error" role="alert">
+          That magic link has expired or was already used. Enter your email
+          below to request a new one.
+        </p>
+      )}
+
       <div className="space-y-1">
         <h2 className="font-jakarta text-xl font-bold text-lum-text-primary">Agent Access</h2>
         <p className="text-xs text-lum-text-muted">
