@@ -148,3 +148,34 @@ body {
     animation: none;
   }
 }
+
+/* ── Native <dialog> base (navbar drawer, studio confirms) ──
+   showModal() already traps focus, promotes to the top layer, makes the
+   rest of the page inert, and returns focus on close. These two rules
+   (modern-web-guidance: dialog) stop scroll gestures on the dialog or
+   backdrop chaining into the page behind it. */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgb(2 6 23 / 0.6);
+}
+
+/* Drawer entry animation (navbar). Skipped under reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .drawer-panel {
+    animation: drawer-slide-in 0.3s ease-out;
+  }
+}
+
+@keyframes drawer-slide-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}

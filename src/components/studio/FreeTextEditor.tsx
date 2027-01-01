@@ -170,6 +170,24 @@ interface InspectorProps {
 /** FreeTextInspector — "Add text block" + per-block controls. */
 export function FreeTextInspector({ blocks, onChange, selectedId, onSelect }: InspectorProps) {
   const selected = blocks.find((b) => b.id === selectedId) ?? null;
+  const confirmRef = useRef<HTMLDialogElement>(null);
+  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+
+  const askDelete = (id: string) => {
+    setPendingDelete(id);
+    confirmRef.current?.showModal();
+  };
+
+  // <form method="dialog"> sets returnValue from the clicked button;
+  // only "delete" performs the removal.
+  const onConfirmClose = () => {
+    const dialog = confirmRef.current;
+    if (dialog?.returnValue === "delete" && pendingDelete) {
+      removeBlock(pendingDelete);
+    }
+    if (dialog) dialog.returnValue = "";
+    setPendingDelete(null);
+  };
 
   const patch = (id: string, p: Partial<FreeTextBlock>) =>
     onChange(blocks.map((b) => (b.id === id ? { ...b, ...p } : b)));
@@ -236,7 +254,7 @@ export function FreeTextInspector({ blocks, onChange, selectedId, onSelect }: In
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
-                      removeBlock(block.id);
+                      askDelete(block.id);
                     }}
                     className="text-lum-error/80 hover:text-lum-error"
                     title="Delete block"
@@ -391,13 +409,45 @@ export function FreeTextInspector({ blocks, onChange, selectedId, onSelect }: In
           </div>
 
           <button
-            onClick={() => removeBlock(selected.id)}
+            onClick={() => askDelete(selected.id)}
             className="text-[11px] font-semibold text-lum-error/90 hover:text-lum-error"
           >
             Delete this block
           </button>
         </div>
       )}
+
+      {/* Native <dialog> confirmation (modern-web-guidance: dialog) —
+          showModal() gives focus trapping, ::backdrop, and Esc for free;
+          <form method="dialog"> + returnValue carries the choice. Cancel
+          carries autofocus (the safe action). */}
+      <dialog
+        ref={confirmRef}
+        aria-labelledby="delete-block-title"
+        onClose={onConfirmClose}
+        className="m-auto w-[min(24rem,calc(100vw-2rem))] rounded-xl border border-lum-border-glass bg-lum-surface p-0 text-lum-text-primary shadow-2xl"
+      >
+        <form method="dialog" className="space-y-4 p-5">
+          <h3 id="delete-block-title" className="font-jakarta text-sm font-bold">
+            Delete this text block?
+          </h3>
+          <p className="text-xs text-lum-text-muted">
+            Its text, position, and styling will be lost. This can&apos;t be
+            undone.
+          </p>
+          <div className="flex justify-end gap-2">
+            <button value="cancel" autoFocus className={`${chipBase} ${chipOff}`}>
+              Cancel
+            </button>
+            <button
+              value="delete"
+              className={`${chipBase} border border-lum-error bg-lum-error/15 font-semibold text-lum-error hover:bg-lum-error/25`}
+            >
+              Delete
+            </button>
+          </div>
+        </form>
+      </dialog>
 
       <p className="text-[11px] text-lum-text-muted">
         Drag a block anywhere on the canvas; the exported post renders exactly

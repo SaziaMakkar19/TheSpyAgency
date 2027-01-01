@@ -32,17 +32,7 @@ export const Navbar: React.FC<NavbarProps> = ({ initialItems = defaultNavItems }
   const [profileName, setProfileName] = useState<string | null>(null);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState<boolean>(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
-
-  // Lock body scroll when mobile menu is open
-  useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = 'unset';
-    }
-    // Cleanup on unmount
-    return () => { document.body.style.overflow = 'unset'; };
-  }, [isOpen]);
+  const drawerRef = useRef<HTMLDialogElement>(null);
 
   // Session awareness: read user & listen for auth changes
   useEffect(() => {
@@ -108,8 +98,30 @@ export const Navbar: React.FC<NavbarProps> = ({ initialItems = defaultNavItems }
     };
   }, [isUserMenuOpen]);
 
-  const toggleMenu = (): void => setIsOpen(!isOpen);
-  const closeMenu = (): void => setIsOpen(false);
+  const toggleMenu = (): void => {
+    const drawer = drawerRef.current;
+    if (!drawer) return;
+    // Native modal drawer (modern-web-guidance: navigation-drawer): the
+    // browser makes the page inert, handles Esc, and returns focus — no
+    // body scroll-locking needed. isOpen only drives aria-expanded.
+    if (drawer.open) drawer.close();
+    else drawer.showModal();
+  };
+  const closeMenu = (): void => drawerRef.current?.close();
+
+  // Keep isOpen in sync with the dialog's real state (Esc, backdrop tap,
+  // and link clicks all route through close()).
+  useEffect(() => {
+    const drawer = drawerRef.current;
+    if (!drawer) return;
+    const sync = () => setIsOpen(drawer.open);
+    drawer.addEventListener("toggle", sync);
+    drawer.addEventListener("close", sync);
+    return () => {
+      drawer.removeEventListener("toggle", sync);
+      drawer.removeEventListener("close", sync);
+    };
+  }, []);
 
   const handleSignOut = async () => {
     setIsUserMenuOpen(false);
@@ -226,7 +238,13 @@ export const Navbar: React.FC<NavbarProps> = ({ initialItems = defaultNavItems }
           )}
 
           {/* Mobile Hamburger Button */}
-          <button onClick={toggleMenu} className={navbarStyles.hamburgerBtn} aria-label="Toggle Menu">
+          <button
+            onClick={toggleMenu}
+            className={navbarStyles.hamburgerBtn}
+            aria-label="Toggle Menu"
+            aria-expanded={isOpen}
+            aria-controls="mobile-nav-drawer"
+          >
             <svg className={`w-6 h-6 ${globalStyles.iconStroke2}`} viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
             </svg>
@@ -235,20 +253,22 @@ export const Navbar: React.FC<NavbarProps> = ({ initialItems = defaultNavItems }
         </div>
       </header>
 
-      {/* Mobile Drawer Backdrop Wrapper */}
-      <div 
-        className={`${navbarStyles.drawerWrapper} ${
-          isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
-        }`}
-        onClick={closeMenu} 
+      {/* Mobile Drawer — native modal <dialog>: top layer, page inert,
+          Esc + backdrop-tap close, focus return. ::backdrop replaces the
+          old hand-rolled dimmer div. */}
+      <dialog
+        id="mobile-nav-drawer"
+        ref={drawerRef}
+        aria-label="Menu"
+        onClick={(e) => {
+          // A click that lands on the dialog element itself is the
+          // ::backdrop (Safari ignores closedby="any").
+          if (e.target === drawerRef.current) closeMenu();
+        }}
+        className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none overflow-hidden border-0 bg-transparent p-0 backdrop:bg-slate-950/80 backdrop:backdrop-blur-sm lg:hidden"
       >
         {/* Inner Content Panel */}
-        <div 
-          className={`${navbarStyles.drawerContent} ${
-            isOpen ? 'translate-x-0' : '-translate-x-full'
-          }`}
-          onClick={(e) => e.stopPropagation()} 
-        >
+        <div className={`${navbarStyles.drawerContent} drawer-panel`}>
           <div>
             {/* Drawer Header */}
             <div className={navbarStyles.drawerHeader}>
@@ -327,7 +347,7 @@ export const Navbar: React.FC<NavbarProps> = ({ initialItems = defaultNavItems }
             )}
           </div>
         </div>
-      </div>
+      </dialog>
     </>
   );
 };
