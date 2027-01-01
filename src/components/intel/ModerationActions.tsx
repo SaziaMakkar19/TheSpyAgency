@@ -2,19 +2,17 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { getSupabaseBrowser } from "@/lib/supabase/client";
-import { isMissingColumnError } from "@/lib/data/posts";
+import { unpublishPost } from "@/lib/data/moderation";
 
 /**
  * ModerationActions — admin gallery moderation on the dossier page
- * (DESIGN addendum §6). "Remove from Gallery" sets is_published=false and
- * stamps moderated_at/by; the post stays in the owner's Post Folder (they
- * see "Hidden by moderation").
+ * (DESIGN addendum §6). "Remove from Gallery" hides the post from the
+ * gallery; it stays in the owner's Post Folder (they see "Hidden by
+ * moderation"). The Supabase write itself lives in
+ * src/lib/data/moderation.ts (mobile-app data layer).
  *
- * Runs through the admin's OWN user-scoped client — the posts_admin_moderate
- * policy (schema.sql, addendum §1) authorizes the update; the service role
- * is never used (§8). Owner re-request of publishing is intentionally not
- * built (§6 — code comment only).
+ * Owner re-request of publishing is intentionally not built (§6 — code
+ * comment only).
  */
 interface ModerationActionsProps {
   postId: string;
@@ -31,39 +29,7 @@ export function ModerationActions({ postId, isPublished }: ModerationActionsProp
     setBusy(true);
     setError(null);
     try {
-      const supabase = getSupabaseBrowser();
-      if (!supabase) throw new Error("Supabase is not configured.");
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) throw new Error("Sign in required.");
-
-      const { data, error: updateError } = await supabase
-        .from("posts")
-        .update({
-          is_published: false,
-          moderated_at: new Date().toISOString(),
-          moderated_by: user.id,
-        })
-        .eq("id", postId)
-        .select("id");
-      if (updateError) {
-        if (
-          isMissingColumnError(updateError, "is_published") ||
-          isMissingColumnError(updateError, "moderated_at") ||
-          isMissingColumnError(updateError, "moderated_by")
-        ) {
-          throw new Error(
-            "Moderation columns aren't in the database yet — run the addendum §1 SQL first.",
-          );
-        }
-        throw new Error(updateError.message);
-      }
-      if (!data || data.length === 0) {
-        throw new Error(
-          "Nothing was updated — the admin moderation policy may be missing (see the §1 block in supabase/schema.sql).",
-        );
-      }
+      await unpublishPost(postId);
       setDone(true);
       router.refresh();
     } catch (e) {

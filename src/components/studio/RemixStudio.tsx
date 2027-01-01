@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { STYLE_PRESETS, type Post } from "@/lib/data/posts";
-import { getSupabaseBrowser } from "@/lib/supabase/client";
+import { queueRemix } from "@/lib/data/remixes";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
 import {
   DEFAULT_SLOT_TEMPLATE,
   initSlotValues,
@@ -83,33 +84,17 @@ export function RemixStudio({ sourcePost }: RemixStudioProps) {
   const submitRemix = async () => {
     setSubmitting(true);
     setError(null);
-    const supabase = getSupabaseBrowser();
     const { provider, tier } = resolveTier(tierValue);
     try {
-      if (supabase) {
-        // RLS (remixes_owner_all) requires a signed-in owner on every row.
-        const {
-          data: { user },
-          error: authError,
-        } = await supabase.auth.getUser();
-        if (authError || !user) throw new Error("Sign in to queue a REmix.");
-
-        const { error: insertError } = await supabase.from("remixes").insert({
-          user_id: user.id,
-          // Seed dossier ids aren't uuids — lineage only links real posts.
-          source_post_id: /^[0-9a-f-]{36}$/i.test(post.id) ? post.id : null,
-          prompt: basePrompt,
-          style_preset: preset,
-          provider,
-          aspect_ratio: aspect,
-          headline: slotValues.headline?.content || null,
-          status: "queued",
-          credits_spent: tier.costTokens,
-        });
-        if (insertError) throw insertError;
-      } else {
-        throw new Error("Supabase is not configured — REmix runs in demo mode.");
-      }
+      await queueRemix({
+        sourcePostId: post.id,
+        prompt: basePrompt,
+        stylePreset: preset,
+        provider,
+        aspectRatio: aspect,
+        headline: slotValues.headline?.content || null,
+        creditsSpent: tier.costTokens,
+      });
       setSessionTokens((n) => n + tier.costTokens);
       setSubmitted(true);
     } catch (e) {
@@ -302,7 +287,7 @@ export function RemixStudio({ sourcePost }: RemixStudioProps) {
               </p>
             )}
             {error && <p className="text-xs text-lum-error text-center">{error}</p>}
-            {!getSupabaseBrowser() && !submitted && (
+            {!isSupabaseConfigured() && !submitted && (
               <p className="text-[11px] text-lum-text-muted text-center">
                 Demo mode — set NEXT_PUBLIC_SUPABASE_URL to persist REmixes.
               </p>
