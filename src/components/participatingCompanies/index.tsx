@@ -4,14 +4,11 @@ import { Scratch } from '@/components/icons/scratch';
 
 import Image from 'next/image';
 import { participatingCompanies } from '@/data/landing-data';
-import Marquee from 'react-fast-marquee';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { Box, Container, Section } from '@/components/layout/index';
 
 export function ParticipatingCompanies() {
-    const isMarqueeLoop = useMediaQuery('(max-width:1500px )');
-    return (
-         <Section
+  return (
+    <Section
       id="trusted-partners"
       className=" pt-16 bg-slate-50 lg:pt-[140px] py-4 lg:py-[70px] font-geist"
     >
@@ -22,28 +19,47 @@ export function ParticipatingCompanies() {
           </h2>
           <Scratch className="lg:w-[370px] w-[264px] lg:mt-2 h-1.5 lg:h-2 mx-auto" />
         </Box>
-        <Marquee
-          key={isMarqueeLoop.toString()}
-          speed={40}
-          play={isMarqueeLoop}
-          className="[&_.rfm-initial-child-container]:mx-auto"
-        >
-          {participatingCompanies.map((partner, idx) => (
-            <Box
-              key={`trusted-partners-${idx}`}
-              className="lg:mx-[43px] mx-6 flex items-center [&_>_span]:w-auto [&_>_span]:!h-3 relative"
-            >
-              <Image
-                src={partner.image}
-                alt={partner.title}
-                width={160}
-                height={44}
-                className="w-auto h-7 sm:h-8 md:h-9 lg:h-11 3xl:h-[50px]"
-              />
-            </Box>
-          ))}
-        </Marquee>
+        {/*
+          Native CSS marquee (was react-fast-marquee). The track holds two
+          copies of the logo set and translateX(-50%) loops seamlessly.
+          Wide screens (≥1500px): logos fit, so the track is static and
+          centered with the duplicate copy hidden. Reduced motion: static.
+          Behavior lives in globals.css (.marquee-track / .marquee-dup).
+        */}
+        <div className="overflow-hidden">
+          <div className="marquee-track flex w-max items-center">
+            {participatingCompanies.map((partner, idx) => (
+              <Box
+                key={`trusted-partners-${idx}`}
+                className="lg:mx-[43px] mx-6 flex items-center"
+              >
+                <Image
+                  src={partner.image}
+                  alt={partner.title}
+                  width={160}
+                  height={44}
+                  className="w-auto h-7 sm:h-8 md:h-9 lg:h-11 3xl:h-[50px]"
+                />
+              </Box>
+            ))}
+            {participatingCompanies.map((partner, idx) => (
+              <Box
+                key={`trusted-partners-dup-${idx}`}
+                aria-hidden="true"
+                className="marquee-dup lg:mx-[43px] mx-6 flex items-center"
+              >
+                <Image
+                  src={partner.image}
+                  alt={partner.title}
+                  width={160}
+                  height={44}
+                  className="w-auto h-7 sm:h-8 md:h-9 lg:h-11 3xl:h-[50px]"
+                />
+              </Box>
+            ))}
+          </div>
+        </div>
       </Container>
     </Section>
-    );
+  );
 }

@@ -32,13 +32,9 @@ the **Production** scope:
 |---|---|
 | `BRIDGE_API_KEY` | Bridge portal → Server Token (the `eb98…` 32-char token) |
 | `BRIDGE_BASE_URL` | `https://api.bridgedataoutput.com/api/v2/OData/bcres` |
-| `SMTP_HOST` | from your mail provider |
-| `SMTP_PORT` | `465` (or provider's port) |
-| `SMTP_USER` | mailbox login |
-| `SMTP_PASS` | mailbox password / app password |
-| `MAIL_FROM` | the display sender address |
+| `RESEND_API_KEY` | Resend dashboard → API Keys (mark **Sensitive**) |
 
-- [ ] All 7 added → **Deployments → ⋯ → Redeploy** (env changes require a rebuild)
+- [ ] All 3 added → **Deployments → ⋯ → Redeploy** (env changes require a rebuild)
 
 ### Do NOT add (will break production)
 

@@ -112,3 +112,39 @@ body {
   background: var(--background);
   color: var(--foreground);
 }
+
+/* ── Native logo marquee (replaces react-fast-marquee) ──
+   Track holds two copies of the logo set; translating by -50%
+   shifts exactly one copy, so the loop is seamless. */
+.marquee-track {
+  animation: marquee-scroll 40s linear infinite;
+}
+
+@keyframes marquee-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* Wide screens: every logo fits, so go static and centered
+   (matches the old play={max-width:1500px} toggle). */
+@media (min-width: 1500px) {
+  .marquee-track {
+    animation: none;
+    justify-content: center;
+  }
+
+  .marquee-dup {
+    display: none;
+  }
+}
+
+/* Honor reduced motion: no infinite animation. */
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track {
+    animation: none;
+  }
+}

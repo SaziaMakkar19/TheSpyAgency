@@ -2,9 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { useInView } from 'react-intersection-observer';
 
-import { cn } from '@/lib/utils/cn';
 import { Box, Flex } from '@/components/layout';
 
 const menuItems = [
@@ -44,10 +42,6 @@ const SOCIALS = [
 ];
 
 export const Footer = () => {
-  const { ref } = useInView({
-    threshold: 0,
-  });
-
   const [email, setEmail] = useState('');
   const [signupState, setSignupState] = useState<
     'idle' | 'submitting' | 'success' | 'error'
@@ -76,7 +70,6 @@ export const Footer = () => {
 
   return (
     <footer
-      ref={ref}
       className="relative bottom-0 mt-8 font-geist bg-black text-center xl:mt-0 pt-16 pb-8"
     >
       <Box className="max-w-[120rem] md:px-8 3xl:px-40 px-4 mx-auto">
